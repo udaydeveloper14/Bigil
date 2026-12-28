@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#F5F4EE"/>
+  <circle cx="388" cy="128" r="144" fill="#C96442" fill-opacity="0.16"/>
+  <circle cx="118" cy="402" r="128" fill="#4E7C59" fill-opacity="0.14"/>
+  <!-- Warm editorial journal spine & rounded page -->
+  <rect x="116" y="88" width="280" height="336" rx="44" fill="#FFFFFF" stroke="#1F1E1D" stroke-width="18"/>
+  <rect x="116" y="88" width="56" height="336" rx="22" fill="#C96442"/>
+  <path d="M172 88v336" stroke="#1F1E1D" stroke-width="14"/>
+  <!-- Hand-drawn editorial B monogram & coin dot -->
+  <circle cx="294" cy="196" r="46" stroke="#C96442" stroke-width="18" fill="#C96442" fill-opacity="0.16"/>
+  <circle cx="294" cy="196" r="12" fill="#C96442"/>
+  <path d="M232 292h118M232 336h84" stroke="#1F1E1D" stroke-width="18" stroke-linecap="round"/>
+  <path d="M222 196l10 10 20-20" stroke="#4E7C59" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+  <circle cx="348" cy="336" r="14" fill="#4E7C59"/>
+</svg>
