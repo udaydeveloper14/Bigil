@@ -105,12 +105,14 @@ export function AppShell() {
     return () => clearTimeout(id);
   }, [coinDropSignal]);
 
+  const isAdvisorMobileFullscreen = location.pathname === '/advisor';
+
   const desktopNav = [
     { to: '/', label: 'Today', icon: Home, end: true },
     { to: '/money', label: 'Money', icon: Wallet },
     { to: '/todos', label: 'To-dos', icon: CheckSquare },
     { to: '/journal', label: 'Day journal', icon: BookOpen },
-    { to: '/advisor', label: 'Finance Master', icon: Sparkles },
+    { to: '/advisor', label: 'Bigil AI', icon: Sparkles },
     { to: '/achievements', label: 'Achievements', icon: Award },
     { to: '/me', label: 'Me', icon: User },
   ];
@@ -179,23 +181,23 @@ export function AppShell() {
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-h-dvh">
-        {/* Mobile Top Bar */}
-        <header className="lg:hidden sticky top-0 z-20 px-4 safe-pt pb-2 flex items-center justify-between backdrop-blur-md bg-[var(--bg)]/80 border-b border-[var(--surface-border)]">
-          <div className="flex items-center gap-2">
-            <BigilLogo size={30} />
-            <span className="font-serif-display text-lg font-semibold">Bigil</span>
-          </div>
-          <div className="flex items-center gap-2">
+        {/* Mobile Top Bar (clean — no sync pill clutter, hidden on fullscreen AI chat) */}
+        {!isAdvisorMobileFullscreen && (
+          <header className="lg:hidden sticky top-0 z-20 px-4 safe-pt pb-2.5 flex items-center justify-between bg-[var(--bg)]/92 border-b border-[var(--surface-border)]">
+            <div className="flex items-center gap-2">
+              <BigilLogo size={30} />
+              <span className="font-serif-display text-lg font-semibold">Bigil</span>
+            </div>
             <NavLink
               to="/advisor"
-              aria-label="Open Finance Master AI"
-              className="btn-apple-glass w-9 h-9 rounded-full flex items-center justify-center text-[var(--accent-text)]"
+              aria-label="Open Bigil AI"
+              className="btn-apple-subtle px-3 py-1.5 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold min-h-[36px]"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>AI</span>
             </NavLink>
-            <SyncPill />
-          </div>
-        </header>
+          </header>
+        )}
 
         {/* Offline Banner */}
         <AnimatePresence>
@@ -284,7 +286,8 @@ export function AppShell() {
         </main>
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation Bar (hidden on fullscreen Gemini-style AI chat) */}
+      {!isAdvisorMobileFullscreen && (
       <nav
         aria-label="Mobile navigation"
         className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-strong border-t border-[var(--surface-border)] rounded-t-3xl safe-pb pt-1.5 px-2"
@@ -333,6 +336,7 @@ export function AppShell() {
           ))}
         </div>
       </nav>
+      )}
 
       {/* Toasts */}
       <div className="fixed bottom-24 lg:bottom-6 right-4 left-4 lg:left-auto lg:w-96 z-50 flex flex-col gap-2 pointer-events-none">

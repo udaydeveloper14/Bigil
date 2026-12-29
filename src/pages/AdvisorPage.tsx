@@ -1,36 +1,32 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Check, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowUp, Check, Copy, Plus, Sparkles, SquarePen } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useBigil } from '../context/BigilContext';
 import { buildLedgerSnapshot, buildOfflineAdvisorReply } from '../lib/aiContext';
 import {
   askFinanceMasterWithFailover,
-  FREE_OPENROUTER_MODELS,
   getSavedOpenRouterKey,
   getSavedOpenRouterModel,
   loadChatHistory,
   saveChatHistory,
-  setSavedOpenRouterKey,
-  setSavedOpenRouterModel,
   type AdvisorMessage,
 } from '../lib/openRouter';
-import { formatPaise } from '../lib/money';
 import { makeId } from '../lib/defaults';
 import { DnaInlineLoader } from '../components/DnaInlineLoader';
 
-const FinanceOrb3D = lazy(() => import('../components/three/FinanceOrb3D'));
-
 const PROMPT_CHIPS = [
-  'Audit my spending this month',
-  "What's my safe daily budget?",
-  'Where can I cut back and save?',
-  'Check my need vs want ratio',
-  'Review my tasks & streak rhythm',
+  'Audit my spending',
+  'Safe daily budget',
+  'Where can I save?',
+  'Need vs want check',
+  'Task & streak review',
 ];
 
 function renderRichLines(text: string) {
   const lines = text.split('\n');
   return (
-    <div className="space-y-1.5 text-sm leading-relaxed">
+    <div className="space-y-2 text-[15px] leading-[1.6] text-[var(--text)]">
       {lines.map((raw, i) => {
         const line = raw.trim();
         if (!line) return <div key={i} className="h-1" />;
@@ -50,8 +46,8 @@ function renderRichLines(text: string) {
 
         if (isBullet) {
           return (
-            <div key={i} className="flex gap-2 pl-1">
-              <span className="text-[var(--accent)] mt-0.5 shrink-0">•</span>
+            <div key={i} className="flex gap-2.5 pl-0.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] mt-[9px] shrink-0" />
               <p className="flex-1 money-num">{nodes}</p>
             </div>
           );
@@ -66,7 +62,12 @@ function renderRichLines(text: string) {
   );
 }
 
+/**
+ * Gemini-mobile-inspired full-screen AI Finance Master chat experience.
+ * Clean, distraction-free, zero technical clutter, warm Bigil editorial palette.
+ */
 export function AdvisorPage() {
+  const navigate = useNavigate();
   const {
     today,
     settings,
@@ -80,17 +81,15 @@ export function AdvisorPage() {
     streaks,
     tips,
     isOnline,
-    pushToast,
   } = useBigil();
 
   const [messages, setMessages] = useState<AdvisorMessage[]>(() => loadChatHistory());
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
-  const [personalKey, setPersonalKey] = useState(() => getSavedOpenRouterKey());
-  const [model, setModel] = useState(() => getSavedOpenRouterModel());
-  const [configOpen, setConfigOpen] = useState(false);
-  const [draftKey, setDraftKey] = useState(personalKey);
+  const [showChipsMenu, setShowChipsMenu] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const scrollEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const snapshot = useMemo(
     () =>
@@ -115,10 +114,19 @@ export function AdvisorPage() {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, thinking]);
 
+  // Auto-grow composer textarea
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(120, el.scrollHeight)}px`;
+  }, [input]);
+
   const sendQuestion = async (rawText: string) => {
     const q = rawText.trim();
     if (!q || thinking) return;
     setInput('');
+    setShowChipsMenu(false);
 
     const userMsg: AdvisorMessage = {
       id: makeId('msg'),
@@ -135,160 +143,93 @@ export function AdvisorPage() {
             ledgerContext: snapshot.contextText,
             history: messages,
             userQuestion: q,
-            personalOpenRouterKey: personalKey,
-            personalModel: model,
+            personalOpenRouterKey: getSavedOpenRouterKey(),
+            personalModel: getSavedOpenRouterModel(),
           })
         : null;
 
-      if (remote) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: makeId('msg'),
-            role: 'assistant',
-            content: remote.reply,
-            createdAt: new Date().toISOString(),
-            modelUsed: remote.modelUsed,
-          },
-        ]);
-      } else {
-        // Zero-error seamless fallback to live local analysis engine
-        const localReply = buildOfflineAdvisorReply(q, snapshot, settings.currency);
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: makeId('msg'),
-            role: 'assistant',
-            content: localReply,
-            createdAt: new Date().toISOString(),
-            modelUsed: 'Bigil Local Engine',
-          },
-        ]);
-      }
+      const reply = remote
+        ? remote.reply
+        : buildOfflineAdvisorReply(q, snapshot, settings.currency);
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeId('msg'),
+          role: 'assistant',
+          content: reply,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
     } finally {
       setThinking(false);
     }
   };
 
-  const saveKey = () => {
-    setSavedOpenRouterKey(draftKey);
-    setPersonalKey(draftKey.trim());
-    setSavedOpenRouterModel(model);
-    setConfigOpen(false);
-    pushToast({
-      message: draftKey.trim()
-        ? 'Personal fallback key saved securely on this device.'
-        : 'Using Bigil built-in cloud gateway (OpenRouter + NVIDIA failover).',
-      tone: 'positive',
-    });
+  const copyText = (id: string, text: string) => {
+    void navigator.clipboard?.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
   };
 
-  const savingsRatio = snapshot.monthIncomePaise > 0 ? snapshot.netSavedPaise / snapshot.monthIncomePaise : 0.25;
+  const firstName = settings.displayName?.trim().split(' ')[0] || '';
 
   return (
-    <div className="space-y-4 pb-4">
-      {/* Header Hero with 3D Finance Core Orb */}
-      <header className="glass-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Suspense
-            fallback={
-              <div className="w-20 h-20 flex items-center justify-center">
-                <DnaInlineLoader size="sm" />
-              </div>
-            }
-          >
-            <FinanceOrb3D savingsRatio={savingsRatio} className="w-20 h-20 sm:w-24 sm:h-24 shrink-0" />
-          </Suspense>
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-text)]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Personal Finance Master</span>
-            </div>
-            <h1 className="font-serif-display text-2xl sm:text-3xl font-semibold tracking-tight mt-0.5">
-              Bigil Advisor
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-[var(--positive)] shrink-0" />
-              <span>
-                {isOnline
-                  ? 'Auto-failover active: OpenRouter → NVIDIA NIM → Local engine'
-                  : 'Offline mode · Using live local ledger engine'}
-              </span>
-            </p>
-          </div>
+    <div className="fixed inset-0 z-40 lg:static lg:z-auto lg:h-[calc(100dvh-4.5rem)] flex flex-col bg-[var(--bg)]">
+      {/* Minimal Gemini-Style Top Bar */}
+      <header className="safe-pt px-3 sm:px-5 h-14 shrink-0 flex items-center justify-between border-b border-[var(--surface-border)]/70 bg-[var(--bg)]">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          aria-label="Go back"
+          className="touch-target rounded-full flex items-center justify-center text-[var(--text)] hover:bg-black/5 dark:hover:bg-white/5 lg:invisible"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+          <span className="font-serif-display text-lg font-semibold tracking-tight">Bigil AI</span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setDraftKey(personalKey);
-              setConfigOpen(true);
-            }}
-            className="btn-apple-glass px-3.5 py-2 rounded-full text-xs font-medium inline-flex items-center gap-1.5 min-h-[40px]"
-            aria-label="Advisor settings"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-            <span>Options</span>
-          </button>
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setMessages([])}
-              className="btn-apple-glass w-10 h-10 rounded-full flex items-center justify-center text-[var(--text-muted)]"
-              aria-label="Clear chat"
-              title="Clear conversation"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setMessages([]);
+            setShowChipsMenu(false);
+          }}
+          aria-label="New chat"
+          title="New chat"
+          className="touch-target rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-black/5 dark:hover:bg-white/5"
+        >
+          <SquarePen className="w-[18px] h-[18px]" />
+        </button>
       </header>
 
-      {/* Live Snapshot Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="glass-card px-4 py-3">
-          <p className="text-[11px] text-[var(--text-muted)]">Month spent</p>
-          <p className="font-serif-display text-lg font-semibold money-num">
-            {formatPaise(snapshot.monthSpentPaise, settings.currency)}
-          </p>
-        </div>
-        <div className="glass-card px-4 py-3">
-          <p className="text-[11px] text-[var(--text-muted)]">Safe daily</p>
-          <p className="font-serif-display text-lg font-semibold money-num text-[var(--positive)]">
-            {snapshot.budgetPaise > 0 ? formatPaise(snapshot.safeDailyPaise, settings.currency) : '—'}
-          </p>
-        </div>
-        <div className="glass-card px-4 py-3">
-          <p className="text-[11px] text-[var(--text-muted)]">Top category</p>
-          <p className="font-serif-display text-lg font-semibold truncate">{snapshot.topCategoryName}</p>
-        </div>
-        <div className="glass-card px-4 py-3">
-          <p className="text-[11px] text-[var(--text-muted)]">Want share</p>
-          <p className="font-serif-display text-lg font-semibold money-num text-[var(--accent-text)]">
-            {snapshot.wantPct}%
-          </p>
-        </div>
-      </div>
-
-      {/* Chat Thread */}
-      <section className="glass-card p-4 sm:p-5 flex flex-col min-h-[380px] max-h-[58dvh]">
-        <div className="flex-1 overflow-y-auto space-y-3.5 pr-1">
+      {/* Scrollable Conversation Area */}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-8 pt-6 pb-6 bigil-scroll">
+        <div className="max-w-2xl mx-auto">
           {messages.length === 0 ? (
-            <div className="py-8 text-center space-y-4">
-              <p className="font-serif-display text-xl font-semibold">
-                Ask anything about your money &amp; habits.
+            <div className="min-h-[52dvh] flex flex-col items-center justify-center text-center px-2">
+              {/* Warm Glowing Gemini-inspired Sparkle Emblem */}
+              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#E28A6C]/25 via-[#E0B050]/20 to-[#4E7C59]/20 flex items-center justify-center mb-5 shadow-[0_8px_28px_-10px_rgba(201,100,66,0.35)]">
+                <Sparkles className="w-8 h-8 text-[var(--accent)]" strokeWidth={1.8} />
+              </div>
+              <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold tracking-tight">
+                {firstName ? `Hi ${firstName}` : 'Hello'}
+              </h1>
+              <p className="text-lg sm:text-xl text-[var(--text-muted)] font-serif-display mt-1">
+                Where should we start today?
               </p>
-              <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md mx-auto">
-                No setup required — Bigil routes securely through our server gateway with automatic failover so you always get a crisp answer.
-              </p>
-              <div className="flex flex-wrap justify-center gap-2 pt-1">
+
+              {/* Clean Starter Pills */}
+              <div className="flex flex-wrap justify-center gap-2 mt-8 max-w-md">
                 {PROMPT_CHIPS.map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     onClick={() => void sendQuestion(chip)}
-                    className="btn-apple-subtle px-3.5 py-2 rounded-full text-xs font-medium min-h-[38px]"
+                    className="btn-apple-glass px-4 py-2.5 rounded-full text-[13px] font-medium min-h-[40px]"
                   >
                     {chip}
                   </button>
@@ -296,137 +237,126 @@ export function AdvisorPage() {
               </div>
             </div>
           ) : (
-            messages.map((m) => (
-              <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  className={`max-w-[88%] sm:max-w-[78%] rounded-[22px] px-4 py-3 ${
-                    m.role === 'user'
-                      ? 'bg-[var(--accent)] text-white shadow-sm rounded-br-md'
-                      : 'bg-[var(--bg-elevated)] border border-[var(--surface-border)] rounded-bl-md'
-                  }`}
-                >
-                  {m.role === 'user' ? (
-                    <p className="text-sm leading-relaxed">{m.content}</p>
-                  ) : (
-                    <>
+            <div className="space-y-6 pb-4">
+              {messages.map((m) =>
+                m.role === 'user' ? (
+                  <div key={m.id} className="flex justify-end">
+                    <div className="max-w-[82%] rounded-[24px] rounded-br-[8px] px-4 py-3 bg-[var(--accent-soft)] border border-[var(--accent)]/15 text-[var(--text)] text-[15px] leading-relaxed">
+                      {m.content}
+                    </div>
+                  </div>
+                ) : (
+                  <div key={m.id} className="flex items-start gap-3">
+                    <div className="w-7 h-7 rounded-full bg-[var(--accent-soft)] flex items-center justify-center shrink-0 mt-0.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-2">
                       {renderRichLines(m.content)}
-                      {m.modelUsed && (
-                        <p className="text-[10px] text-[var(--text-muted)] mt-2 pt-1.5 border-t border-[var(--surface-border)]">
-                          {m.modelUsed}
-                        </p>
-                      )}
-                    </>
-                  )}
+                      <button
+                        type="button"
+                        onClick={() => copyText(m.id, m.content)}
+                        className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] py-1"
+                        aria-label="Copy reply"
+                      >
+                        {copiedId === m.id ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-[var(--positive)]" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )
+              )}
+
+              {thinking && (
+                <div className="flex items-center gap-3 pt-1">
+                  <div className="w-7 h-7 rounded-full bg-[var(--accent-soft)] flex items-center justify-center shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] animate-pulse" />
+                  </div>
+                  <DnaInlineLoader size="sm" />
                 </div>
-              </div>
-            ))
-          )}
-
-          {thinking && (
-            <div className="flex justify-start">
-              <div className="rounded-[22px] rounded-bl-md bg-[var(--bg-elevated)] border border-[var(--surface-border)] px-5 py-3">
-                <DnaInlineLoader size="sm" label="Analyzing your ledger…" />
-              </div>
+              )}
+              <div ref={scrollEndRef} />
             </div>
           )}
-          <div ref={scrollEndRef} />
         </div>
+      </div>
 
-        {/* Input Composer */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void sendQuestion(input);
-          }}
-          className="mt-4 pt-3 border-t border-[var(--surface-border)] flex items-center gap-2"
-        >
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask Bigil Finance Master…"
-            className="bigil-input flex-1 rounded-full text-sm"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || thinking}
-            aria-label="Send message"
-            className="btn-apple-primary w-11 h-11 rounded-full flex items-center justify-center shrink-0 disabled:opacity-45"
-          >
-            <ArrowUp className="w-5 h-5" strokeWidth={2.2} />
-          </button>
-        </form>
-      </section>
-
-      {/* Optional Override Modal */}
-      {configOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
-          onClick={() => setConfigOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Advisor gateway settings"
-            onClick={(e) => e.stopPropagation()}
-            className="bg-[var(--bg-elevated)] border border-[var(--surface-border-strong)] shadow-[var(--shadow-float)] rounded-3xl p-6 max-w-md w-full space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-serif-display text-2xl font-semibold">AI gateway options</h2>
-              <button
-                type="button"
-                onClick={() => setConfigOpen(false)}
-                className="touch-target rounded-full flex items-center justify-center text-[var(--text-muted)]"
-                aria-label="Close"
+      {/* Floating Bottom Composer Pill (Gemini Mobile Signature) */}
+      <div className="px-3 sm:px-6 pt-2 safe-pb bg-[var(--bg)] shrink-0">
+        <div className="max-w-2xl mx-auto relative">
+          <AnimatePresence>
+            {showChipsMenu && (
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 6 }}
+                className="mb-2.5 flex flex-wrap gap-1.5"
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              Bigil already uses the built-in server gateway (<strong>OpenRouter → NVIDIA NIM → Local engine</strong>) so most users never need to paste a key. Optionally add your own OpenRouter key below as a personal fallback.
-            </p>
-            <label className="block">
-              <span className="text-xs font-medium text-[var(--text-muted)] block mb-1">Optional personal OpenRouter key</span>
-              <input
-                type="password"
-                value={draftKey}
-                onChange={(e) => setDraftKey(e.target.value)}
-                placeholder="sk-or-v1-... (optional)"
-                className="bigil-input font-mono text-sm"
-              />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-[var(--text-muted)] block mb-1">Preferred personal model</span>
-              <select
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                className="bigil-select text-sm"
-              >
-                {FREE_OPENROUTER_MODELS.map((m) => (
-                  <option key={m.id} value={m.id}>{m.label}</option>
+                {PROMPT_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    onClick={() => void sendQuestion(chip)}
+                    className="btn-apple-glass px-3.5 py-2 rounded-full text-xs font-medium min-h-[36px]"
+                  >
+                    {chip}
+                  </button>
                 ))}
-              </select>
-            </label>
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setConfigOpen(false)}
-                className="btn-apple-glass flex-1 min-h-[46px] rounded-2xl text-sm font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={saveKey}
-                className="btn-apple-primary flex-1 min-h-[46px] rounded-2xl text-sm font-semibold inline-flex items-center justify-center gap-1.5"
-              >
-                <Check className="w-4 h-4" />
-                Save
-              </button>
-            </div>
-          </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void sendQuestion(input);
+            }}
+            className="flex items-end gap-2 rounded-[28px] bg-[var(--surface-solid)] border border-[var(--surface-border-strong)] shadow-[0_8px_28px_-12px_rgba(31,30,29,0.18)] pl-2 pr-2 py-1.5"
+          >
+            <button
+              type="button"
+              onClick={() => setShowChipsMenu((v) => !v)}
+              aria-label="Quick prompts"
+              className="w-10 h-10 rounded-full flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-black/5 dark:hover:bg-white/5 shrink-0 transition-transform"
+              style={{ transform: showChipsMenu ? 'rotate(45deg)' : undefined }}
+            >
+              <Plus className="w-5 h-5" />
+            </button>
+
+            <textarea
+              ref={textareaRef}
+              rows={1}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void sendQuestion(input);
+                }
+              }}
+              placeholder="Ask Bigil AI"
+              className="flex-1 bg-transparent text-[15px] leading-snug py-2.5 px-1 outline-none resize-none max-h-[120px] text-[var(--text)] placeholder:text-[var(--text-muted)]"
+            />
+
+            <button
+              type="submit"
+              disabled={!input.trim() || thinking}
+              aria-label="Send message"
+              className="btn-apple-primary w-10 h-10 rounded-full flex items-center justify-center shrink-0 disabled:opacity-40"
+            >
+              <ArrowUp className="w-5 h-5" strokeWidth={2.2} />
+            </button>
+          </form>
         </div>
-      )}
+      </div>
     </div>
   );
 }

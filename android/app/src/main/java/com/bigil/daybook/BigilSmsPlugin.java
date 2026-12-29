@@ -84,18 +84,44 @@ public class BigilSmsPlugin extends Plugin {
 
                     if (body == null) continue;
                     String lower = body.toLowerCase();
-                    // Privacy first: only pass bank/UPI/card debit/credit alerts; skip OTPs locally in Java
-                    if (lower.contains("otp") || lower.contains("one time password") || lower.contains("verification code")) {
+                    // Privacy & spam guard: reject OTPs, loan offers, EMI/due reminders, failed txns right in Java
+                    if (
+                        lower.contains("otp") ||
+                        lower.contains("one time password") ||
+                        lower.contains("verification code") ||
+                        lower.contains("pre-approved") ||
+                        lower.contains("loan offer") ||
+                        lower.contains("personal loan") ||
+                        lower.contains("apply now") ||
+                        lower.contains("emi due") ||
+                        lower.contains("emi is due") ||
+                        lower.contains("overdue") ||
+                        lower.contains("late fee") ||
+                        lower.contains("minimum amount due") ||
+                        lower.contains("will be debited") ||
+                        lower.contains("failed") ||
+                        lower.contains("declined") ||
+                        lower.contains("insufficient")
+                    ) {
                         continue;
                     }
-                    boolean looksFinancial =
+                    boolean hasBankContext =
+                        lower.contains("a/c") ||
+                        lower.contains("acct") ||
+                        lower.contains("account") ||
+                        lower.contains("card") ||
+                        lower.contains("upi") ||
+                        lower.contains("imps") ||
+                        lower.contains("neft") ||
+                        lower.contains("atm");
+                    boolean looksCompleted =
                         lower.contains("debited") ||
                         lower.contains("credited") ||
                         lower.contains("spent") ||
-                        lower.contains("paid") ||
+                        lower.contains("paid to") ||
                         lower.contains("received") ||
                         lower.contains("withdrawn");
-                    if (!looksFinancial) continue;
+                    if (!hasBankContext || !looksCompleted) continue;
 
                     JSObject item = new JSObject();
                     item.put("sender", sender != null ? sender : "SMS");

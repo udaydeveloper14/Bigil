@@ -27,6 +27,9 @@ export function settingsToRow(s: UserSettings, userId: string) {
     reminder_time: s.reminderTime,
     no_spend_dates: s.noSpendDates,
     display_name: s.displayName ?? null,
+    age: s.age ?? null,
+    primary_goal: s.primaryGoal ?? '',
+    avatar_url: s.avatarUrl ?? '',
     updated_at: s.updatedAt,
   };
 }
@@ -44,6 +47,9 @@ export function rowToSettings(r: Record<string, unknown>): UserSettings {
     reminderTime: String(r.reminder_time ?? '21:00'),
     noSpendDates: Array.isArray(r.no_spend_dates) ? (r.no_spend_dates as string[]) : [],
     displayName: r.display_name ? String(r.display_name) : '',
+    age: typeof r.age === 'number' ? r.age : null,
+    primaryGoal: (r.primary_goal as UserSettings['primaryGoal']) ?? '',
+    avatarUrl: r.avatar_url ? String(r.avatar_url) : '',
     updatedAt: String(r.updated_at ?? new Date().toISOString()),
   };
 }
@@ -319,7 +325,16 @@ export async function flushOutbox(userId: string): Promise<{ flushed: number; fa
       } else if (item.payload) {
         const row = { ...item.payload, user_id: userId };
         const onConflict = item.table === 'settings' ? 'user_id' : 'id';
-        const { error } = await supabase.from(item.table).upsert(row, { onConflict });
+        let { error } = await supabase.from(item.table).upsert(row, { onConflict });
+        // Graceful fallback if optional migration 002 profile columns aren't added on Supabase yet
+        if (error && item.table === 'settings') {
+          const baseRow = { ...row } as Record<string, unknown>;
+          delete baseRow.age;
+          delete baseRow.primary_goal;
+          delete baseRow.avatar_url;
+          const retry = await supabase.from('settings').upsert(baseRow, { onConflict });
+          error = retry.error;
+        }
         if (error) throw error;
       }
       if (item.id !== undefined) {
@@ -416,7 +431,15 @@ export async function pushLocalSnapshotToCloud(userId: string): Promise<void> {
     ]);
 
   if (settings) {
-    await supabase.from('settings').upsert(settingsToRow(settings, userId), { onConflict: 'user_id' });
+    const fullRow = settingsToRow(settings, userId);
+    const { error } = await supabase.from('settings').upsert(fullRow, { onConflict: 'user_id' });
+    if (error) {
+      const baseRow = { ...fullRow } as Record<string, unknown>;
+      delete baseRow.age;
+      delete baseRow.primary_goal;
+      delete baseRow.avatar_url;
+      await supabase.from('settings').upsert(baseRow, { onConflict: 'user_id' });
+    }
   }
   if (categories.length) {
     await supabase.from('categories').upsert(categories.map((c) => categoryToRow(c, userId)), { onConflict: 'id' });

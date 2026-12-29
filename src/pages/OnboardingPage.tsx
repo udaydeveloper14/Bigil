@@ -7,8 +7,16 @@ import { isNativeSmsAvailable, requestSmsPermission } from '../lib/smsBridge';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { BigilLogo } from '../components/BigilLogo';
 import { DnaInlineLoader } from '../components/DnaInlineLoader';
+import { AvatarPicker } from '../components/ProfileAvatar';
 
 const WelcomeScene3D = lazy(() => import('../components/three/WelcomeScene3D'));
+
+const GOAL_OPTIONS = [
+  { id: 'save', label: 'Build savings' },
+  { id: 'budget', label: 'Stick to budget' },
+  { id: 'track', label: 'Track daily spends' },
+  { id: 'debt', label: 'Cut unnecessary wants' },
+] as const;
 
 export function OnboardingPage() {
   const {
@@ -24,6 +32,12 @@ export function OnboardingPage() {
   } = useBigil();
 
   const [step, setStep] = useState(() => (user ? 1 : 0));
+  const [displayName, setDisplayName] = useState(settings.displayName ?? '');
+  const [ageStr, setAgeStr] = useState(settings.age ? String(settings.age) : '');
+  const [primaryGoal, setPrimaryGoal] = useState<'save' | 'budget' | 'debt' | 'track' | ''>(
+    settings.primaryGoal || 'budget'
+  );
+  const [avatarUrl, setAvatarUrl] = useState(settings.avatarUrl || 'preset:copper');
   const [currency, setCurrency] = useState(settings.currency);
   const [budgetStr, setBudgetStr] = useState(String(Math.round(settings.monthlyBudgetPaise / 100)));
   const [selectedCatIds, setSelectedCatIds] = useState<string[]>(
@@ -36,16 +50,25 @@ export function OnboardingPage() {
   const expenseCats = categories.filter((c) => c.kind === 'expense');
   const nativeSms = isNativeSmsAvailable();
 
-  // Auto-advance past Login step immediately when Google OAuth completes
+  // Existing users whose cloud profile already completed onboarding skip straight into Today via App.tsx.
+  // New Google sign-ins land gently on Step 1 (Profile setup) prefilled with their Google name!
   useEffect(() => {
     if (user && step === 0) {
+      const metaName = (user.user_metadata?.full_name || user.user_metadata?.name || '') as string;
+      if (metaName && !displayName) setDisplayName(metaName);
       setStep(1);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, step]);
 
   const finish = async () => {
     const parsedBudget = parseAmountToPaise(budgetStr) ?? 0;
+    const parsedAge = ageStr.trim() ? Number.parseInt(ageStr, 10) : null;
     await updateSettings({
+      displayName: displayName.trim(),
+      age: parsedAge && parsedAge >= 10 && parsedAge <= 120 ? parsedAge : null,
+      primaryGoal,
+      avatarUrl,
       currency,
       monthlyBudgetPaise: parsedBudget,
       onboardingCompleted: true,
@@ -61,6 +84,19 @@ export function OnboardingPage() {
         repeatRule: { type: 'none' },
       });
     }
+  };
+
+  const handleProfileNext = () => {
+    if (!displayName.trim()) {
+      pushToast({ message: 'Please enter your name so Bigil can personalize your daybook.', tone: 'warning' });
+      return;
+    }
+    const parsedAge = ageStr.trim() ? Number.parseInt(ageStr, 10) : null;
+    if (ageStr.trim() && (!parsedAge || parsedAge < 10 || parsedAge > 120)) {
+      pushToast({ message: 'Please enter a valid age between 10 and 120.', tone: 'warning' });
+      return;
+    }
+    setStep(2);
   };
 
   const handleEnableSms = async () => {
@@ -82,29 +118,28 @@ export function OnboardingPage() {
   return (
     <div className="min-h-dvh flex items-center justify-center px-4 py-8 relative">
       <div className="bigil-backdrop" aria-hidden="true" />
-      <div className="bigil-grain" aria-hidden="true" />
 
       <div className="w-full max-w-xl glass-strong rounded-3xl p-6 sm:p-8">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-2.5">
             <BigilLogo size={34} />
             <span className="font-serif-display text-lg font-semibold">Bigil</span>
           </div>
-          {step > 0 && (
+          {step >= 2 && (
             <button
               type="button"
               onClick={() => void finish()}
               className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text)] min-h-[36px] px-2"
             >
-              Skip setup
+              Skip rest
             </button>
           )}
         </div>
 
         {/* Progress indicator */}
         <div className="flex gap-1.5 mb-6" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
             <div
               key={i}
               className={`h-1 flex-1 rounded-full transition-colors ${
@@ -115,7 +150,7 @@ export function OnboardingPage() {
         </div>
 
         <AnimatePresence mode="wait">
-          {/* Step 0: LOGIN FIRST */}
+          {/* Step 0: LOGIN FIRST (Existing users jump straight to Today; new users go to Profile Signup) */}
           {step === 0 && (
             <motion.div
               key="login-first"
@@ -135,10 +170,10 @@ export function OnboardingPage() {
               </Suspense>
 
               <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold tracking-tight mt-2">
-                Sign in to sync everywhere.
+                Your money, calm and clear.
               </h1>
               <p className="text-sm sm:text-base text-[var(--text-muted)] mt-2.5 max-w-md mx-auto leading-relaxed">
-                Start with your Google account so your money, to-dos, streaks, and Finance Master chat stay synced across your phone and laptop.
+                Sign in with Google to continue your existing daybook or create your personal profile in seconds.
               </p>
 
               <div className="mt-7 space-y-3">
@@ -156,20 +191,101 @@ export function OnboardingPage() {
                   onClick={() => setStep(1)}
                   className="btn-apple-glass w-full min-h-[46px] rounded-2xl text-sm font-medium text-[var(--text-muted)] flex items-center justify-center gap-1.5"
                 >
-                  <span>Continue offline on this device</span>
+                  <span>Create offline profile</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
                 <p className="text-[11px] text-[var(--text-muted)] flex items-center justify-center gap-1.5 pt-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-[var(--positive)]" />
-                  Private per account · Zero ads · Works offline anytime
+                  Private per account · Zero ads · Works offline
                 </p>
               </div>
             </motion.div>
           )}
 
-          {/* Step 1: Currency */}
+          {/* Step 1: NEW USER PROFILE SIGNUP (Avatar / Photo, Name, Age, Goal) */}
           {step === 1 && (
+            <motion.div
+              key="profile"
+              initial={{ opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -16 }}
+              className="space-y-5"
+            >
+              <div>
+                <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold">Set up your profile</h2>
+                <p className="text-sm text-[var(--text-muted)] mt-1">
+                  Personalizes your greeting and Bigil AI guidance.
+                </p>
+              </div>
+
+              <AvatarPicker
+                value={avatarUrl}
+                name={displayName}
+                email={user?.email}
+                onChange={setAvatarUrl}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-3">
+                <label className="block">
+                  <span className="text-xs font-medium text-[var(--text-muted)] block mb-1">Your name *</span>
+                  <input
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="e.g. Uday Kumar"
+                    className="bigil-input text-sm"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-medium text-[var(--text-muted)] block mb-1">Age</span>
+                  <input
+                    type="number"
+                    min={10}
+                    max={120}
+                    value={ageStr}
+                    onChange={(e) => setAgeStr(e.target.value)}
+                    placeholder="22"
+                    className="bigil-input text-sm money-num"
+                  />
+                </label>
+              </div>
+
+              <div>
+                <span className="text-xs font-medium text-[var(--text-muted)] block mb-1.5">Main goal</span>
+                <div className="grid grid-cols-2 gap-2">
+                  {GOAL_OPTIONS.map((g) => {
+                    const active = primaryGoal === g.id;
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setPrimaryGoal(g.id)}
+                        className={`min-h-[44px] px-3 rounded-2xl border text-xs font-medium transition-colors ${
+                          active
+                            ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent-text)]'
+                            : 'border-[var(--surface-border)] bg-[var(--surface)] text-[var(--text-muted)]'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleProfileNext}
+                className="btn-apple-primary w-full min-h-[48px] rounded-2xl font-semibold"
+              >
+                Continue
+              </button>
+            </motion.div>
+          )}
+
+          {/* Step 2: Currency */}
+          {step === 2 && (
             <motion.div
               key="currency"
               initial={{ opacity: 0, x: 16 }}
@@ -180,7 +296,7 @@ export function OnboardingPage() {
               <div>
                 <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold">Pick your currency</h2>
                 <p className="text-sm text-[var(--text-muted)] mt-1">
-                  Amounts are stored as exact integer paise so totals never drift.
+                  Stored as exact integer paise so totals never drift.
                 </p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -206,14 +322,14 @@ export function OnboardingPage() {
               <div className="flex gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setStep(2)}
+                  onClick={() => setStep(3)}
                   className="btn-apple-primary flex-1 min-h-[48px] rounded-2xl font-semibold"
                 >
                   Continue
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStep(2)}
+                  onClick={() => setStep(3)}
                   className="btn-apple-glass px-4 min-h-[48px] rounded-2xl text-sm text-[var(--text-muted)]"
                 >
                   Skip
@@ -222,8 +338,8 @@ export function OnboardingPage() {
             </motion.div>
           )}
 
-          {/* Step 2: Monthly Budget */}
-          {step === 2 && (
+          {/* Step 3: Monthly Budget */}
+          {step === 3 && (
             <motion.div
               key="budget"
               initial={{ opacity: 0, x: 16 }}
@@ -269,14 +385,14 @@ export function OnboardingPage() {
               <div className="flex gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setStep(3)}
+                  onClick={() => setStep(4)}
                   className="btn-apple-primary flex-1 min-h-[48px] rounded-2xl font-semibold"
                 >
                   Continue
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStep(3)}
+                  onClick={() => setStep(4)}
                   className="btn-apple-glass px-4 min-h-[48px] rounded-2xl text-sm text-[var(--text-muted)]"
                 >
                   Skip
@@ -285,8 +401,8 @@ export function OnboardingPage() {
             </motion.div>
           )}
 
-          {/* Step 3: Categories */}
-          {step === 3 && (
+          {/* Step 4: Categories */}
+          {step === 4 && (
             <motion.div
               key="categories"
               initial={{ opacity: 0, x: 16 }}
@@ -329,14 +445,14 @@ export function OnboardingPage() {
               <div className="flex gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setStep(4)}
+                  onClick={() => setStep(5)}
                   className="btn-apple-primary flex-1 min-h-[48px] rounded-2xl font-semibold"
                 >
                   Continue
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStep(4)}
+                  onClick={() => setStep(5)}
                   className="btn-apple-glass px-4 min-h-[48px] rounded-2xl text-sm text-[var(--text-muted)]"
                 >
                   Skip
@@ -345,8 +461,8 @@ export function OnboardingPage() {
             </motion.div>
           )}
 
-          {/* Step 4: Optional Smart SMS Tracking */}
-          {step === 4 && (
+          {/* Step 5: Optional Smart SMS Tracking */}
+          {step === 5 && (
             <motion.div
               key="sms"
               initial={{ opacity: 0, x: 16 }}
@@ -358,11 +474,11 @@ export function OnboardingPage() {
                 <MessageSquareText className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold">Auto-detect bank SMS</h2>
+                <h2 className="font-serif-display text-2xl sm:text-3xl font-semibold">Smart SMS alerts</h2>
                 <p className="text-sm text-[var(--text-muted)] mt-1 leading-relaxed">
                   {nativeSms
-                    ? 'Bigil can scan bank & UPI debit/credit alerts 100% locally on your phone. OTPs and personal chats are ignored, and you confirm every entry before it saves.'
-                    : 'On the Android APK, Bigil detects bank & UPI alerts locally with zero server upload. On web/iOS, you can paste any bank SMS inside Money.'}
+                    ? 'Bigil reads only completed bank & UPI debit/credit SMS locally on your phone — skipping loan offers, EMI reminders, spam, and OTPs.'
+                    : 'On the Android APK, Bigil scans bank SMS locally. On web/iOS, you can paste any bank SMS inside Money.'}
                 </p>
               </div>
 
@@ -375,21 +491,21 @@ export function OnboardingPage() {
                   }`}
                 >
                   <ShieldCheck className="w-4 h-4" />
-                  <span>{smsEnabled ? 'SMS permission granted' : 'Allow SMS transaction scan'}</span>
+                  <span>{smsEnabled ? 'SMS permission granted' : 'Enable SMS scanning'}</span>
                 </button>
               )}
 
               <div className="flex gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={() => setStep(5)}
+                  onClick={() => setStep(6)}
                   className="btn-apple-primary flex-1 min-h-[48px] rounded-2xl font-semibold"
                 >
                   Continue
                 </button>
                 <button
                   type="button"
-                  onClick={() => setStep(5)}
+                  onClick={() => setStep(6)}
                   className="btn-apple-glass px-4 min-h-[48px] rounded-2xl text-sm text-[var(--text-muted)]"
                 >
                   Skip
@@ -398,8 +514,8 @@ export function OnboardingPage() {
             </motion.div>
           )}
 
-          {/* Step 5: First To-do */}
-          {step === 5 && (
+          {/* Step 6: First To-do */}
+          {step === 6 && (
             <motion.div
               key="todos"
               initial={{ opacity: 0, x: 16 }}
@@ -452,15 +568,13 @@ export function OnboardingPage() {
                 </ul>
               )}
 
-              <div className="flex gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => void finish()}
-                  className="btn-apple-primary flex-1 min-h-[50px] rounded-2xl font-semibold"
-                >
-                  Open Bigil
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => void finish()}
+                className="btn-apple-primary w-full min-h-[50px] rounded-2xl font-semibold"
+              >
+                Open Bigil
+              </button>
             </motion.div>
           )}
         </AnimatePresence>

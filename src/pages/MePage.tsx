@@ -4,7 +4,6 @@ import {
   Bell,
   Cloud,
   Download,
-  HardDrive,
   LogOut,
   Monitor,
   Moon,
@@ -22,6 +21,8 @@ import { CATEGORY_COLOR_PALETTE, CATEGORY_ICON_OPTIONS, makeId, PAYMENT_METHODS 
 import { CURRENCIES, formatPaise, parseAmountToPaise } from '../lib/money';
 import { exportFullJson, exportMoneyCsv } from '../lib/export';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { AvatarPicker, ProfileAvatar } from '../components/ProfileAvatar';
+import { HardDrive as DeviceIcon, CloudOff } from 'lucide-react';
 
 export function MePage() {
   const {
@@ -55,6 +56,7 @@ export function MePage() {
   const [catColor, setCatColor] = useState<string>(CATEGORY_COLOR_PALETTE[0]);
   const [catKind, setCatKind] = useState<'expense' | 'income'>('expense');
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [avatarEditorOpen, setAvatarEditorOpen] = useState(false);
 
   // Recurring creator state
   const [recTitle, setRecTitle] = useState('');
@@ -140,21 +142,18 @@ export function MePage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-serif-display text-3xl font-semibold tracking-tight">Me</h1>
-          <p className="text-sm text-[var(--text-muted)]">Preferences, categories, backups, and install help.</p>
-        </div>
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="font-serif-display text-3xl font-semibold tracking-tight">Me</h1>
         <div className="flex items-center gap-2 lg:hidden">
           <Link
-            to="/advisor"
-            className="btn-apple-subtle inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold min-h-[42px]"
+            to="/journal"
+            className="btn-apple-glass inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium min-h-[40px]"
           >
-            <span>Finance Master</span>
+            <span>Journal</span>
           </Link>
           <Link
             to="/achievements"
-            className="btn-apple-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium min-h-[42px]"
+            className="btn-apple-glass inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-medium min-h-[40px]"
           >
             <Award className="w-4 h-4 text-[var(--accent-text)]" />
             <span>Badges</span>
@@ -167,33 +166,112 @@ export function MePage() {
         <div className="space-y-5">
           {/* Profile & Sync */}
           <section className="glass-card p-5 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent-text)]">
-                {user ? <Cloud className="w-6 h-6" /> : <HardDrive className="w-6 h-6" />}
-              </div>
+            <div className="flex items-center gap-3.5">
+              <button
+                type="button"
+                onClick={() => setAvatarEditorOpen((v) => !v)}
+                aria-label="Change profile avatar or photo"
+                className="relative group shrink-0"
+              >
+                <ProfileAvatar
+                  avatarUrl={settings.avatarUrl}
+                  name={settings.displayName}
+                  email={user?.email}
+                  size={56}
+                />
+                <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[var(--accent)] text-white text-[10px] font-bold flex items-center justify-center border-2 border-[var(--bg)]">
+                  +
+                </span>
+              </button>
               <div className="flex-1 min-w-0">
                 <h2 className="font-serif-display text-xl font-semibold truncate">
-                  {user?.email ?? settings.displayName ?? 'Local daybook'}
+                  {settings.displayName || user?.email || 'Your profile'}
                 </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  {user
-                    ? `Cloud sync active (${syncStatus})`
-                    : supabaseReady
-                      ? 'Stored on this device. Sign in to sync across devices.'
-                      : 'Running privately on this device via IndexedDB.'}
-                </p>
+                <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-black/5 dark:bg-white/5 text-[var(--text-muted)]">
+                    {syncStatus === 'offline' ? (
+                      <CloudOff className="w-3 h-3" />
+                    ) : syncStatus === 'local' ? (
+                      <DeviceIcon className="w-3 h-3" />
+                    ) : (
+                      <Cloud className="w-3 h-3 text-[var(--positive)]" />
+                    )}
+                    <span>
+                      {syncStatus === 'synced'
+                        ? 'Synced'
+                        : syncStatus === 'syncing'
+                          ? 'Syncing'
+                          : syncStatus === 'offline'
+                            ? 'Offline'
+                            : 'On device'}
+                    </span>
+                  </span>
+                  {user?.email && (
+                    <span className="text-[11px] text-[var(--text-muted)] truncate">{user.email}</span>
+                  )}
+                </div>
               </div>
             </div>
 
+            {avatarEditorOpen && (
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--surface-border)]">
+                <AvatarPicker
+                  value={settings.avatarUrl}
+                  name={settings.displayName}
+                  email={user?.email}
+                  onChange={(next) => {
+                    void updateSettings({ avatarUrl: next });
+                    pushToast({ message: 'Avatar updated.', tone: 'positive' });
+                  }}
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_100px] gap-2.5">
+              <label className="block">
+                <span className="text-xs text-[var(--text-muted)] block mb-1">Your name</span>
+                <input
+                  type="text"
+                  value={settings.displayName ?? ''}
+                  onChange={(e) => void updateSettings({ displayName: e.target.value })}
+                  placeholder="e.g. Uday"
+                  className="bigil-input text-sm"
+                />
+              </label>
+              <label className="block">
+                <span className="text-xs text-[var(--text-muted)] block mb-1">Age</span>
+                <input
+                  type="number"
+                  min={10}
+                  max={120}
+                  value={settings.age ?? ''}
+                  onChange={(e) => {
+                    const n = e.target.value ? Number.parseInt(e.target.value, 10) : null;
+                    void updateSettings({ age: n && n >= 10 && n <= 120 ? n : null });
+                  }}
+                  placeholder="22"
+                  className="bigil-input text-sm money-num"
+                />
+              </label>
+            </div>
+
             <label className="block">
-              <span className="text-xs text-[var(--text-muted)] block mb-1">Your name (greeting)</span>
-              <input
-                type="text"
-                value={settings.displayName ?? ''}
-                onChange={(e) => void updateSettings({ displayName: e.target.value })}
-                placeholder="e.g. Uday"
-                className="w-full min-h-[44px] px-3 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-elevated)] text-sm"
-              />
+              <span className="text-xs text-[var(--text-muted)] block mb-1">Primary goal</span>
+              <select
+                value={settings.primaryGoal ?? ''}
+                onChange={(e) =>
+                  void updateSettings({
+                    primaryGoal: e.target.value as typeof settings.primaryGoal,
+                  })
+                }
+                className="bigil-select text-sm"
+              >
+                <option value="">Choose a goal</option>
+                <option value="save">Build savings</option>
+                <option value="budget">Stick to budget</option>
+                <option value="track">Track daily spends</option>
+                <option value="debt">Cut unnecessary wants</option>
+              </select>
             </label>
 
             <div className="flex flex-wrap gap-2">
@@ -434,19 +512,19 @@ export function MePage() {
             </div>
 
             <div className="pt-3 border-t border-[var(--surface-border)] space-y-2.5">
-              <div className="flex gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_132px] gap-2">
                 <input
                   type="text"
                   value={catName}
                   onChange={(e) => setCatName(e.target.value)}
                   placeholder={editingCatId ? 'Rename category' : 'New category name'}
-                  className="flex-1 min-h-[42px] px-3 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-elevated)] text-sm"
+                  className="bigil-input min-w-0 text-sm"
                 />
                 <select
                   value={catKind}
                   onChange={(e) => setCatKind(e.target.value as 'expense' | 'income')}
                   aria-label="Category type"
-                  className="min-h-[42px] px-2.5 rounded-xl border border-[var(--surface-border)] bg-[var(--bg-elevated)] text-xs"
+                  className="bigil-select min-w-0 text-sm"
                 >
                   <option value="expense">Expense</option>
                   <option value="income">Income</option>

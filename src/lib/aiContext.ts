@@ -135,6 +135,7 @@ export function buildLedgerSnapshot(params: {
   const tipLines = tips.map((t) => `- ${t.title}: ${t.body}`);
 
   const contextText = [
+    `USER PROFILE: ${settings.displayName || 'Friend'}${settings.age ? `, age ${settings.age}` : ''}${settings.primaryGoal ? `, primary goal: ${settings.primaryGoal}` : ''}`,
     `TODAY: ${today} (Day ${dayOfMonth} of ${bounds.totalDays}, ${daysLeft} days left including today)`,
     `CURRENCY: ${cur} (${settings.currencySymbol})`,
     `SUMMARY THIS MONTH (${monthKey}):`,

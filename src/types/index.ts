@@ -26,6 +26,9 @@ export interface UserSettings {
   reminderTime: string; // HH:mm
   noSpendDates: string[]; // YYYY-MM-DD local dates
   displayName?: string;
+  age?: number | null;
+  primaryGoal?: 'save' | 'budget' | 'debt' | 'track' | '';
+  avatarUrl?: string; // 'preset:terracotta' | 'preset:sage' | ... | data:image/jpeg;base64,...
   updatedAt: string;
 }
 
