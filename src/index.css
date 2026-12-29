@@ -129,7 +129,7 @@ select,
   white-space: nowrap;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235F5D55' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
   background-repeat: no-repeat !important;
-  background-position: right 0.75rem 50% !important;
+  background-position: calc(100% - 12px) 50% !important;
   background-size: 15px 15px !important;
   cursor: pointer;
 }
@@ -143,7 +143,7 @@ select::picker-icon,
 .dark select,
 .dark .bigil-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23B8B5AA' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
-  background-position: right 0.75rem 50% !important;
+  background-position: calc(100% - 12px) 50% !important;
 }
 
 select::-ms-expand {
