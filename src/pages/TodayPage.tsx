@@ -271,7 +271,7 @@ export function TodayPage() {
                   <button
                     type="button"
                     onClick={() => openQuickAdd('expense')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-medium min-h-[44px] transition-colors"
+                    className="btn-apple-primary inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-medium min-h-[44px]"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Add expense</span>
@@ -279,10 +279,17 @@ export function TodayPage() {
                   <button
                     type="button"
                     onClick={() => openQuickAdd('income')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--surface-border-strong)] bg-[var(--surface)] text-sm font-medium min-h-[44px]"
+                    className="btn-apple-glass inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-medium min-h-[44px]"
                   >
                     <span>+ Income</span>
                   </button>
+                  <Link
+                    to="/advisor"
+                    className="btn-apple-subtle inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-medium min-h-[44px]"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Finance Master</span>
+                  </Link>
                 </div>
               </div>
 
@@ -431,7 +438,7 @@ export function TodayPage() {
               <button
                 type="button"
                 onClick={() => openQuickAdd('todo', today)}
-                className="touch-target rounded-xl border border-[var(--surface-border)] bg-[var(--surface)] flex items-center justify-center text-[var(--accent-text)] hover:bg-[var(--accent-soft)] transition-colors"
+                className="btn-apple-glass touch-target rounded-2xl flex items-center justify-center text-[var(--accent-text)]"
                 aria-label="Add to-do for today"
               >
                 <Plus className="w-5 h-5" />

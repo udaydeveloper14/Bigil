@@ -190,6 +190,157 @@
   border-radius: 9999px;
 }
 
+/* =========================================================
+   Apple-Inspired Tactile Button System
+   Soft vertical sheen, specular top rim, gentle spring press
+   ========================================================= */
+.btn-apple-primary {
+  background: linear-gradient(180deg, #DC7B58 0%, #C45D3A 100%);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 rgba(110, 38, 16, 0.2),
+    0 6px 18px -6px rgba(196, 93, 58, 0.55),
+    0 1px 2px rgba(31, 30, 29, 0.14);
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.16s ease;
+}
+
+.btn-apple-primary:hover:not(:disabled) {
+  filter: brightness(1.045);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 10px 22px -6px rgba(196, 93, 58, 0.62),
+    0 2px 4px rgba(31, 30, 29, 0.14);
+}
+
+.btn-apple-primary:active:not(:disabled) {
+  transform: scale(0.965);
+  filter: brightness(0.97);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.16),
+    0 2px 8px -4px rgba(196, 93, 58, 0.45);
+}
+
+.btn-apple-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.62) 100%);
+  color: var(--text);
+  border: 1px solid rgba(31, 30, 29, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 8px -3px rgba(31, 30, 29, 0.1),
+    0 1px 1px rgba(31, 30, 29, 0.04);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  transition:
+    transform 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.15s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.15s ease;
+}
+
+.dark .btn-apple-glass {
+  background: linear-gradient(180deg, rgba(72, 70, 64, 0.72) 0%, rgba(50, 49, 44, 0.62) 100%);
+  border: 1px solid rgba(245, 244, 238, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 4px 12px -4px rgba(0, 0, 0, 0.4);
+}
+
+.btn-apple-glass:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 5px 14px -4px rgba(31, 30, 29, 0.14);
+}
+
+.dark .btn-apple-glass:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 6px 16px -4px rgba(0, 0, 0, 0.5);
+}
+
+.btn-apple-glass:active:not(:disabled) {
+  transform: scale(0.965);
+}
+
+.btn-apple-subtle {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  border: 1px solid rgba(201, 100, 66, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease;
+}
+
+.dark .btn-apple-subtle {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.btn-apple-subtle:hover:not(:disabled) {
+  background: rgba(201, 100, 66, 0.19);
+}
+
+.btn-apple-subtle:active:not(:disabled) {
+  transform: scale(0.965);
+}
+
+.btn-apple-key {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 242, 235, 0.92) 100%);
+  color: var(--text);
+  border: 1px solid rgba(31, 30, 29, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 2px 4px rgba(31, 30, 29, 0.08);
+  transition: transform 0.1s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.1s ease;
+}
+
+.dark .btn-apple-key {
+  background: linear-gradient(180deg, rgba(72, 70, 64, 0.94) 0%, rgba(54, 53, 48, 0.94) 100%);
+  border: 1px solid rgba(245, 244, 238, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 2px 5px rgba(0, 0, 0, 0.32);
+}
+
+.btn-apple-key:active {
+  transform: scale(0.94);
+  filter: brightness(0.96);
+}
+
+/* =========================================================
+   Compact Inline DNA Helix Loader Keyframes
+   ========================================================= */
+@keyframes dnaWaveTop {
+  0%, 100% {
+    transform: translateY(-9px) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(9px) scale(0.68);
+    opacity: 0.42;
+  }
+}
+
+@keyframes dnaWaveBottom {
+  0%, 100% {
+    transform: translateY(9px) scale(0.68);
+    opacity: 0.42;
+  }
+  50% {
+    transform: translateY(-9px) scale(1);
+    opacity: 1;
+  }
+}
+
+.dna-dot-top {
+  animation: dnaWaveTop 1.25s ease-in-out infinite;
+}
+
+.dna-dot-bottom {
+  animation: dnaWaveBottom 1.25s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

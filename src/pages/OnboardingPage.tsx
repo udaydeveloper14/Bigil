@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useBigil } from '../context/BigilContext';
 import { CURRENCIES, parseAmountToPaise } from '../lib/money';
 import { CategoryIcon } from '../components/CategoryIcon';
+import { BigilLogo } from '../components/BigilLogo';
+import { DnaInlineLoader } from '../components/DnaInlineLoader';
 
 const WelcomeScene3D = lazy(() => import('../components/three/WelcomeScene3D'));
 
@@ -65,10 +67,8 @@ export function OnboardingPage() {
       <div className="w-full max-w-xl glass-strong rounded-3xl p-6 sm:p-8">
         {/* Progress bar */}
         <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white font-serif-display font-semibold">
-              B
-            </div>
+          <div className="flex items-center gap-2.5">
+            <BigilLogo size={34} />
             <span className="font-serif-display text-lg font-semibold">Bigil</span>
           </div>
           {step > 0 && (
@@ -102,7 +102,7 @@ export function OnboardingPage() {
               exit={{ opacity: 0, y: -12 }}
               className="text-center"
             >
-              <Suspense fallback={<div className="h-64 sm:h-72" />}>
+              <Suspense fallback={<div className="h-56 sm:h-64 flex items-center justify-center"><DnaInlineLoader size="md" label="Loading 3D preview…" /></div>}>
                 <WelcomeScene3D className="w-full h-56 sm:h-64 mx-auto" />
               </Suspense>
               <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold tracking-tight mt-2">
@@ -118,7 +118,7 @@ export function OnboardingPage() {
                   <button
                     type="button"
                     onClick={() => void signInWithGoogle()}
-                    className="w-full min-h-[50px] rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold flex items-center justify-center gap-2 transition-colors"
+                    className="btn-apple-primary w-full min-h-[50px] rounded-2xl font-semibold flex items-center justify-center gap-2"
                   >
                     <Cloud className="w-4 h-4" />
                     <span>Continue with Google</span>
@@ -127,10 +127,10 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className={`w-full min-h-[50px] rounded-2xl font-semibold flex items-center justify-center gap-2 transition-colors ${
+                  className={`w-full min-h-[50px] rounded-2xl font-semibold flex items-center justify-center gap-2 ${
                     supabaseReady && !user
-                      ? 'border border-[var(--surface-border-strong)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--surface-strong)]'
-                      : 'bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white'
+                      ? 'btn-apple-glass'
+                      : 'btn-apple-primary'
                   }`}
                 >
                   {!supabaseReady && <HardDrive className="w-4 h-4" />}
@@ -377,7 +377,7 @@ export function OnboardingPage() {
                 <button
                   type="button"
                   onClick={() => void finish()}
-                  className="flex-1 min-h-[50px] rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold"
+                  className="btn-apple-primary flex-1 min-h-[50px] rounded-2xl font-semibold"
                 >
                   Open Bigil
                 </button>

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import {
   Award,
   BookOpen,
@@ -11,6 +13,7 @@ import {
   Home,
   Plus,
   RefreshCw,
+  Sparkles,
   User,
   Wallet,
   WifiOff,
@@ -20,6 +23,7 @@ import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useBigil } from '../context/BigilContext';
 import { QuickAddSheet } from './QuickAddSheet';
 import { BadgeRevealModal } from './BadgeRevealModal';
+import { BigilLogo } from './BigilLogo';
 
 function SyncPill() {
   const { syncStatus, isOnline, syncNow, pendingOutboxCount } = useBigil();
@@ -57,13 +61,34 @@ function SyncPill() {
 
 export function AppShell() {
   const location = useLocation();
-  const { openQuickAdd, toasts, dismissToast, isOnline, coinDropSignal } = useBigil();
+  const navigate = useNavigate();
+  const { openQuickAdd, closeQuickAdd, quickAddOpen, toasts, dismissToast, isOnline, coinDropSignal } = useBigil();
   const [showCoinDrop, setShowCoinDrop] = useState(false);
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW();
+
+  // Android hardware back button closes QuickAdd or navigates back cleanly
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let removeHandle: (() => void) | undefined;
+    void CapApp.addListener('backButton', ({ canGoBack }) => {
+      if (quickAddOpen) {
+        closeQuickAdd();
+      } else if (location.pathname !== '/' && canGoBack) {
+        navigate(-1);
+      } else if (location.pathname !== '/') {
+        navigate('/', { replace: true });
+      } else {
+        void CapApp.minimizeApp();
+      }
+    }).then((h) => {
+      removeHandle = () => void h.remove();
+    });
+    return () => removeHandle?.();
+  }, [quickAddOpen, closeQuickAdd, location.pathname, navigate]);
 
   useEffect(() => {
     if (coinDropSignal === 0) return;
@@ -77,6 +102,7 @@ export function AppShell() {
     { to: '/money', label: 'Money', icon: Wallet },
     { to: '/todos', label: 'To-dos', icon: CheckSquare },
     { to: '/journal', label: 'Day journal', icon: BookOpen },
+    { to: '/advisor', label: 'Finance Master', icon: Sparkles },
     { to: '/achievements', label: 'Achievements', icon: Award },
     { to: '/me', label: 'Me', icon: User },
   ];
@@ -100,9 +126,7 @@ export function AppShell() {
         <div className="glass-card flex flex-col h-full p-5">
           <div className="flex items-center justify-between mb-8">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[var(--accent)] flex items-center justify-center text-white font-serif-display text-lg font-semibold shadow-sm">
-                B
-              </div>
+              <BigilLogo size={36} />
               <div>
                 <p className="font-serif-display text-xl leading-none font-semibold tracking-tight">Bigil</p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5">Money &amp; Daybook</p>
@@ -113,7 +137,7 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => openQuickAdd('expense')}
-            className="mb-6 w-full min-h-[46px] rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-medium flex items-center justify-center gap-2 transition-colors shadow-sm"
+            className="btn-apple-primary mb-6 w-full min-h-[46px] rounded-2xl font-medium flex items-center justify-center gap-2"
           >
             <Plus className="w-4 h-4" />
             <span>Quick add</span>
@@ -150,12 +174,17 @@ export function AppShell() {
         {/* Mobile Top Bar */}
         <header className="lg:hidden sticky top-0 z-20 px-4 safe-pt pb-2 flex items-center justify-between backdrop-blur-md bg-[var(--bg)]/80 border-b border-[var(--surface-border)]">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white font-serif-display text-base font-semibold">
-              B
-            </div>
+            <BigilLogo size={30} />
             <span className="font-serif-display text-lg font-semibold">Bigil</span>
           </div>
           <div className="flex items-center gap-2">
+            <NavLink
+              to="/advisor"
+              aria-label="Open Finance Master AI"
+              className="btn-apple-glass w-9 h-9 rounded-full flex items-center justify-center text-[var(--accent-text)]"
+            >
+              <Sparkles className="w-4 h-4" />
+            </NavLink>
             <SyncPill />
           </div>
         </header>
@@ -264,7 +293,7 @@ export function AppShell() {
               type="button"
               onClick={() => openQuickAdd('expense')}
               aria-label="Add expense, income or to-do"
-              className="w-14 h-14 -mt-6 rounded-full bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white shadow-lg flex items-center justify-center transition-transform active:scale-95"
+              className="btn-apple-primary w-14 h-14 -mt-6 rounded-full flex items-center justify-center"
             >
               <Plus className="w-6 h-6" strokeWidth={2.2} />
             </button>

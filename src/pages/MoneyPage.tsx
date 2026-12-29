@@ -26,9 +26,11 @@ import {
 import { computeBudgetStatus, formatPaise, paiseToInputString, parseAmountToPaise, sumPaise } from '../lib/money';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { EmptyDoodle } from '../components/Doodles';
+import { DnaInlineLoader } from '../components/DnaInlineLoader';
 import type { CategorySlice, DailyPoint, TrendPoint } from '../components/MoneyCharts';
 
 const MoneyCharts = lazy(() => import('../components/MoneyCharts'));
+const FinanceOrb3D = lazy(() => import('../components/three/FinanceOrb3D'));
 
 type PeriodMode = 'day' | 'week' | 'month';
 type MoneyTab = 'overview' | 'budgets' | 'history';
@@ -312,16 +314,16 @@ export function MoneyPage() {
       </header>
 
       {/* Income / Spent / Saved editorial summary strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+      <section className="grid grid-cols-1 sm:grid-cols-4 gap-3.5 items-stretch">
         <div className="glass-card p-5">
           <span className="text-xs uppercase tracking-[0.12em] text-[var(--positive)] font-medium">Income</span>
-          <p className="font-serif-display text-3xl font-semibold money-num mt-1">
+          <p className="font-serif-display text-2xl sm:text-3xl font-semibold money-num mt-1">
             {formatPaise(totalIncome, settings.currency)}
           </p>
           <button
             type="button"
             onClick={() => openQuickAdd('income')}
-            className="mt-2 text-xs font-medium text-[var(--positive)] inline-flex items-center gap-1"
+            className="btn-apple-glass mt-2.5 px-3 py-1.5 rounded-full text-xs font-medium text-[var(--positive)] inline-flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" /> Add income
           </button>
@@ -329,13 +331,13 @@ export function MoneyPage() {
 
         <div className="glass-card p-5">
           <span className="text-xs uppercase tracking-[0.12em] text-[var(--accent-text)] font-medium">Spent</span>
-          <p className="font-serif-display text-3xl font-semibold money-num mt-1">
+          <p className="font-serif-display text-2xl sm:text-3xl font-semibold money-num mt-1">
             {formatPaise(totalSpent, settings.currency)}
           </p>
           <button
             type="button"
             onClick={() => openQuickAdd('expense')}
-            className="mt-2 text-xs font-medium text-[var(--accent-text)] inline-flex items-center gap-1"
+            className="btn-apple-subtle mt-2.5 px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1"
           >
             <Plus className="w-3.5 h-3.5" /> Add expense
           </button>
@@ -344,15 +346,27 @@ export function MoneyPage() {
         <div className="glass-card p-5">
           <span className="text-xs uppercase tracking-[0.12em] text-[var(--text-muted)] font-medium">Saved</span>
           <p
-            className={`font-serif-display text-3xl font-semibold money-num mt-1 ${
+            className={`font-serif-display text-2xl sm:text-3xl font-semibold money-num mt-1 ${
               netSaved >= 0 ? 'text-[var(--positive)]' : 'text-[var(--warning)]'
             }`}
           >
             {formatPaise(netSaved, settings.currency, { signed: true })}
           </p>
-          <p className="text-xs text-[var(--text-muted)] mt-2">
+          <p className="text-xs text-[var(--text-muted)] mt-2.5">
             {periodExpenses.length} expense {periodExpenses.length === 1 ? 'entry' : 'entries'}
           </p>
+        </div>
+
+        <div className="glass-card p-4 flex flex-col items-center justify-center text-center">
+          <Suspense fallback={<div className="w-20 h-20 flex items-center justify-center"><DnaInlineLoader size="sm" /></div>}>
+            <FinanceOrb3D
+              savingsRatio={totalIncome > 0 ? netSaved / totalIncome : 0.15}
+              className="w-20 h-20"
+            />
+          </Suspense>
+          <span className="text-[11px] font-medium text-[var(--text-muted)]">
+            {totalIncome > 0 ? `${Math.round((netSaved / totalIncome) * 100)}% savings rate` : 'Balance core'}
+          </span>
         </div>
       </section>
 
@@ -383,7 +397,7 @@ export function MoneyPage() {
       {/* Overview Tab: Charts + Spending Tips */}
       {tab === 'overview' && (
         <div className="space-y-5">
-          <Suspense fallback={<div className="glass-card p-12 text-center text-sm text-[var(--text-muted)]">Loading charts…</div>}>
+          <Suspense fallback={<div className="glass-card p-12 flex justify-center"><DnaInlineLoader size="md" label="Loading charts…" /></div>}>
             <MoneyCharts
               daily={dailyData}
               categorySlices={categorySlices}

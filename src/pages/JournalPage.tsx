@@ -201,14 +201,14 @@ export function JournalPage() {
               <button
                 type="button"
                 onClick={() => openQuickAdd('expense', selectedDate)}
-                className="px-3 py-1.5 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)] text-xs font-semibold inline-flex items-center gap-1 min-h-[36px]"
+                className="btn-apple-subtle px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1 min-h-[36px]"
               >
                 <Plus className="w-3.5 h-3.5" /> Expense
               </button>
               <button
                 type="button"
                 onClick={() => openQuickAdd('todo', selectedDate)}
-                className="px-3 py-1.5 rounded-xl border border-[var(--surface-border)] text-xs font-medium min-h-[36px]"
+                className="btn-apple-glass px-3 py-1.5 rounded-full text-xs font-medium min-h-[36px]"
               >
                 + Task
               </button>

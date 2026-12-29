@@ -431,7 +431,7 @@ export function QuickAddSheet() {
                       key={k}
                       type="button"
                       onClick={() => handlePad(k)}
-                      className="min-h-[52px] rounded-2xl border border-[var(--surface-border)] bg-[var(--surface)] hover:bg-[var(--surface-strong)] active:scale-[0.97] transition-all font-serif-display text-xl font-medium flex items-center justify-center money-num"
+                      className="btn-apple-key min-h-[52px] rounded-2xl font-serif-display text-xl font-medium flex items-center justify-center money-num"
                       aria-label={k === 'back' ? 'Backspace' : k === '.' ? 'Decimal point' : k}
                     >
                       {k === 'back' ? <Delete className="w-5 h-5" /> : k}
@@ -448,7 +448,7 @@ export function QuickAddSheet() {
                 <button
                   type="button"
                   onClick={() => void handleSave()}
-                  className="w-full min-h-[52px] rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-base shadow-sm transition-colors"
+                  className="btn-apple-primary w-full min-h-[52px] rounded-2xl font-semibold text-base"
                 >
                   {editingExpense ? 'Save changes' : tab === 'expense' ? 'Save expense' : 'Save income'}
                 </button>
@@ -592,7 +592,7 @@ export function QuickAddSheet() {
                 <button
                   type="button"
                   onClick={() => void handleSave()}
-                  className="w-full min-h-[50px] rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-base"
+                  className="btn-apple-primary w-full min-h-[50px] rounded-2xl font-semibold text-base"
                 >
                   Add to-do
                 </button>

@@ -145,13 +145,21 @@ export function MePage() {
           <h1 className="font-serif-display text-3xl font-semibold tracking-tight">Me</h1>
           <p className="text-sm text-[var(--text-muted)]">Preferences, categories, backups, and install help.</p>
         </div>
-        <Link
-          to="/achievements"
-          className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl glass-card text-sm font-medium self-start min-h-[42px]"
-        >
-          <Award className="w-4 h-4 text-[var(--accent-text)]" />
-          <span>Achievements</span>
-        </Link>
+        <div className="flex items-center gap-2 lg:hidden">
+          <Link
+            to="/advisor"
+            className="btn-apple-subtle inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold min-h-[42px]"
+          >
+            <span>Finance Master</span>
+          </Link>
+          <Link
+            to="/achievements"
+            className="btn-apple-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium min-h-[42px]"
+          >
+            <Award className="w-4 h-4 text-[var(--accent-text)]" />
+            <span>Badges</span>
+          </Link>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
@@ -194,14 +202,14 @@ export function MePage() {
                   <button
                     type="button"
                     onClick={() => void syncNow()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--surface-border)] text-sm font-medium min-h-[44px]"
+                    className="btn-apple-glass inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-medium min-h-[44px]"
                   >
                     <RefreshCw className="w-4 h-4" /> Sync now
                   </button>
                   <button
                     type="button"
                     onClick={() => void signOut()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--surface-border)] text-sm font-medium text-[var(--text-muted)] min-h-[44px]"
+                    className="btn-apple-glass inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-medium text-[var(--text-muted)] min-h-[44px]"
                   >
                     <LogOut className="w-4 h-4" /> Sign out
                   </button>
@@ -210,7 +218,7 @@ export function MePage() {
                 <button
                   type="button"
                   onClick={() => void signInWithGoogle()}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[var(--accent)] text-white text-sm font-semibold min-h-[44px]"
+                  className="btn-apple-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-semibold min-h-[44px]"
                 >
                   <Cloud className="w-4 h-4" />
                   <span>{supabaseReady ? 'Sign in with Google' : 'Connect Google Sync'}</span>
@@ -322,7 +330,7 @@ export function MePage() {
               <button
                 type="button"
                 onClick={() => void promptInstall()}
-                className="w-full min-h-[46px] rounded-2xl bg-[var(--accent)] text-white font-semibold"
+                className="btn-apple-primary w-full min-h-[46px] rounded-2xl font-semibold"
               >
                 Install app
               </button>
@@ -478,7 +486,7 @@ export function MePage() {
               <button
                 type="button"
                 onClick={() => void handleSaveCategory()}
-                className="w-full min-h-[42px] rounded-xl bg-[var(--accent)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1"
+                className="btn-apple-primary w-full min-h-[42px] rounded-2xl text-xs font-semibold inline-flex items-center justify-center gap-1"
               >
                 <Plus className="w-4 h-4" />
                 <span>{editingCatId ? 'Update category' : 'Add category'}</span>
@@ -585,7 +593,7 @@ export function MePage() {
               <button
                 type="button"
                 onClick={() => void handleSaveRecurring()}
-                className="w-full min-h-[42px] rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)] text-xs font-semibold"
+                className="btn-apple-subtle w-full min-h-[42px] rounded-2xl text-xs font-semibold"
               >
                 Add recurring item
               </button>

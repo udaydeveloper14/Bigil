@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['icons/bigil-icon.svg', 'icons/apple-touch-icon.png', 'icons/pwa-192.png', 'icons/pwa-512.png', 'icons/pwa-maskable-512.png'],
+      includeAssets: ['icons/bigil-logo.png', 'icons/apple-touch-icon.png', 'icons/pwa-192.png', 'icons/pwa-512.png', 'icons/pwa-maskable-512.png'],
       manifest: {
         name: 'Bigil — Money & Daybook',
         short_name: 'Bigil',

@@ -68,7 +68,7 @@ export function BadgeRevealModal() {
             <button
               type="button"
               onClick={() => void markBadgeSeen(unseenBadge.key)}
-              className="w-full min-h-[46px] rounded-xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-medium transition-colors"
+              className="btn-apple-primary w-full min-h-[46px] rounded-2xl font-medium"
             >
               Continue
             </button>

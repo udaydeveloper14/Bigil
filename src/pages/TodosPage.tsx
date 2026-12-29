@@ -262,7 +262,7 @@ export function TodosPage() {
         <button
           type="button"
           onClick={() => openQuickAdd('todo', today)}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-sm font-semibold min-h-[44px]"
+          className="btn-apple-primary inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-sm font-semibold min-h-[44px]"
         >
           <Plus className="w-4 h-4" />
           <span>New task</span>
