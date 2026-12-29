@@ -1,6 +1,6 @@
 {
-  "version": "4.0.0",
-  "versionCode": 4,
+  "version": "4.1.0",
+  "versionCode": 5,
   "channel": "production",
-  "notes": "Strict SMS spam/loan/EMI filter, Gemini-style fullscreen AI chat, new-user signup with avatar/photo upload, clean mobile header, mobile category fix, 60fps scroll polish, and signed release APK."
+  "notes": "Strict per-account sign-out & switching isolation (always returns to login screen, never leaks data between accounts) + clean Bigil AI fallback text."
 }

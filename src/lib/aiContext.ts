@@ -196,9 +196,9 @@ export function buildOfflineAdvisorReply(
 
   if (snapshot.monthSpentPaise === 0 && snapshot.monthIncomePaise === 0) {
     return [
-      "I checked your Bigil ledger — there aren't any expenses or income entries recorded yet this month.",
+      "I checked your Bigil ledger — there aren't any expenses or income entries logged yet this month.",
       '',
-      'Start by logging a couple of real expenses using **Quick add (+)**, or paste your free **OpenRouter API key** in the key panel above so we can chat openly about financial plans and saving habits.',
+      'Tap **+** to add your first expense or income, and I will track your safe daily limit, category leaks, and savings plan right here.',
     ].join('\n');
   }
 
@@ -239,7 +239,7 @@ export function buildOfflineAdvisorReply(
     `- Want share: **${snapshot.wantPct}%**`,
     snapshot.budgetPaise > 0 ? `- Safe daily spend: **${fmt(snapshot.safeDailyPaise)}/day**` : '',
     '',
-    `*(Running on Bigil's local engine. Add your free OpenRouter API key via the Key button above for full conversational Finance Master advice!)*`,
+    `*(Showing an instant offline summary from your ledger.)*`,
   ]
     .filter(Boolean)
     .join('\n');

@@ -81,7 +81,7 @@ export async function askFinanceMasterWithFailover(params: {
   // Tier 1: Secure server proxy (OpenRouter + NVIDIA NIM auto-failover)
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), 28000);
     const res = await fetch(getProxyEndpoint(), {
       method: 'POST',
       signal: controller.signal,

@@ -132,6 +132,19 @@ interface BigilContextValue {
   deleteAllUserData: () => Promise<void>;
 }
 
+const ACTIVE_OWNER_KEY = 'bigil_active_user_id';
+const ADVISOR_CHAT_KEY = 'bigil_advisor_chat_v1';
+const SMS_PENDING_KEY = 'bigil_sms_pending_v1';
+const SMS_HANDLED_KEY = 'bigil_sms_handled_hashes_v1';
+
+function clearSessionLocalCaches() {
+  if (typeof localStorage === 'undefined') return;
+  localStorage.removeItem(ACTIVE_OWNER_KEY);
+  localStorage.removeItem(ADVISOR_CHAT_KEY);
+  localStorage.removeItem(SMS_PENDING_KEY);
+  localStorage.removeItem(SMS_HANDLED_KEY);
+}
+
 const BigilContext = createContext<BigilContextValue | null>(null);
 
 export function BigilProvider({ children }: { children: React.ReactNode }) {
@@ -330,38 +343,62 @@ export function BigilProvider({ children }: { children: React.ReactNode }) {
     };
   }, [syncNow]);
 
-  // Supabase auth session listener
+  // Supabase auth session listener — strict per-account isolation
   useEffect(() => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
+    const hydrateForUser = async (signedInUser: User) => {
+      const uid = signedInUser.id;
+      const previousOwner = typeof localStorage !== 'undefined' ? localStorage.getItem(ACTIVE_OWNER_KEY) : null;
+      setSyncStatus('syncing');
+
+      try {
+        if (previousOwner && previousOwner !== uid) {
+          // Different account signed in on the same device: wipe previous account's local data FIRST!
+          await clearAllLocalData();
+          localStorage.removeItem(ADVISOR_CHAT_KEY);
+          localStorage.removeItem(SMS_PENDING_KEY);
+          localStorage.removeItem(SMS_HANDLED_KEY);
+        }
+
+        // Pull cloud state FIRST so existing users get their own exact profile & ledger
+        const hasCloudSettings = await pullFromCloud(uid);
+
+        if (previousOwner === null && !hasCloudSettings) {
+          // Only push local entries when a true brand-new account signs in from offline guest mode
+          await pushLocalSnapshotToCloud(uid);
+        } else if (previousOwner === uid) {
+          await flushOutbox(uid);
+        }
+
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(ACTIVE_OWNER_KEY, uid);
+        }
+
+        await reloadFromLocalDb();
+        setSyncStatus(navigator.onLine ? 'synced' : 'offline');
+      } catch {
+        setSyncStatus(navigator.onLine ? 'error' : 'offline');
+      }
+    };
+
     supabase.auth.getSession().then(({ data }) => {
-      setUser(data.session?.user ?? null);
-      if (data.session?.user) {
-        void (async () => {
-          setSyncStatus('syncing');
-          await pushLocalSnapshotToCloud(data.session!.user.id);
-          await pullFromCloud(data.session!.user.id);
-          await reloadFromLocalDb();
-          setSyncStatus(navigator.onLine ? 'synced' : 'offline');
-        })();
+      const sessionUser = data.session?.user ?? null;
+      setUser(sessionUser);
+      if (sessionUser) {
+        void hydrateForUser(sessionUser);
       } else {
         setSyncStatus('local');
       }
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        void (async () => {
-          setSyncStatus('syncing');
-          await flushOutbox(session.user.id);
-          await pushLocalSnapshotToCloud(session.user.id);
-          await pullFromCloud(session.user.id);
-          await reloadFromLocalDb();
-          setSyncStatus(navigator.onLine ? 'synced' : 'offline');
-        })();
-      } else {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      const sessionUser = session?.user ?? null;
+      setUser(sessionUser);
+      if (sessionUser && (event === 'SIGNED_IN' || event === 'USER_UPDATED')) {
+        void hydrateForUser(sessionUser);
+      } else if (event === 'SIGNED_OUT') {
         setSyncStatus('local');
       }
     });
@@ -436,11 +473,23 @@ export function BigilProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     const supabase = getSupabaseClient();
+    const uid = userRef.current?.id;
+    // Flush any unsynced edits for this account before wiping local device state
+    if (supabase && uid && navigator.onLine) {
+      try {
+        await flushOutbox(uid);
+      } catch {
+        // Proceed with sign-out even if flush fails
+      }
+    }
     if (supabase) await supabase.auth.signOut();
+    await clearAllLocalData();
+    clearSessionLocalCaches();
     setUser(null);
     setSyncStatus('local');
-    pushToast({ message: 'Signed out. Your local daybook stays on this device.' });
-  }, [pushToast]);
+    await reloadFromLocalDb();
+    pushToast({ message: 'Signed out. Sign in with any account to continue.' });
+  }, [reloadFromLocalDb, pushToast]);
 
   const maybeSyncQueue = useCallback(
     async (

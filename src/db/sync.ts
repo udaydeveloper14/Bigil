@@ -350,10 +350,11 @@ export async function flushOutbox(userId: string): Promise<{ flushed: number; fa
 
 /**
  * Pulls latest cloud state for the signed-in user and merges with local IndexedDB by updatedAt (LWW).
+ * Returns true if the user already has a cloud settings row (existing user), false if brand new.
  */
-export async function pullFromCloud(userId: string): Promise<void> {
+export async function pullFromCloud(userId: string): Promise<boolean> {
   const supabase = getSupabaseClient();
-  if (!supabase || !navigator.onLine) return;
+  if (!supabase || !navigator.onLine) return false;
 
   const [
     settingsRes,
@@ -408,6 +409,8 @@ export async function pullFromCloud(userId: string): Promise<void> {
   await mergeTable(todoRes.data as Record<string, unknown>[] | null, rowToTodo, localDb.todos);
   await mergeTable(compRes.data as Record<string, unknown>[] | null, rowToCompletion, localDb.todoCompletions);
   await mergeTable(achRes.data as Record<string, unknown>[] | null, rowToAchievement, localDb.achievements);
+
+  return Boolean(settingsRes.data);
 }
 
 /**
