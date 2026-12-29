@@ -18,8 +18,6 @@ const MODEL_STORAGE = 'bigil_openrouter_model';
 const CHAT_STORAGE = 'bigil_advisor_chat_v1';
 
 export function getSavedOpenRouterKey(): string {
-  const envKey = (import.meta.env.VITE_OPENROUTER_API_KEY as string | undefined)?.trim();
-  if (envKey) return envKey;
   if (typeof localStorage === 'undefined') return '';
   return localStorage.getItem(KEY_STORAGE)?.trim() ?? '';
 }
@@ -58,74 +56,93 @@ export function saveChatHistory(messages: AdvisorMessage[]): void {
   localStorage.setItem(CHAT_STORAGE, JSON.stringify(messages.slice(-40)));
 }
 
-const SYSTEM_PROMPT = `You are **Bigil Finance Master**, the user's personal calm, razor-sharp finance coach and daybook strategist inside the Bigil app.
+function getProxyEndpoint(): string {
+  const base = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+  return `${base}/api/advisor`;
+}
 
-Rules:
-1. Ground EVERY answer strictly in the LIVE BIGIL LEDGER SNAPSHOT provided below. Always quote exact amounts, percentages, category names, and dates.
-2. Never invent transactions, balances, or history that are not in the snapshot. If data is missing, state it plainly and say what to log.
-3. Give practical, specific, non-judgmental action steps (exact safe daily spend, concrete category savings targets, need-vs-want tweaks, recurring bill awareness, task/streak encouragement).
-4. Format cleanly using short headings, crisp bullet lists, and bold numbers. Avoid fluff and avoid lecturing.
-5. For major legal, tax, or stock-picking decisions, briefly remind the user to consult a licensed advisor.`;
-
-export async function askOpenRouterFinanceMaster(params: {
-  apiKey: string;
-  model: string;
+/**
+ * Multi-tier zero-error Finance Master request:
+ *   Tier 1: Secure Vercel serverless proxy `/api/advisor` (OpenRouter -> NVIDIA NIM failover)
+ *           Friends NEVER need to paste any API key!
+ *   Tier 2: Optional personal OpenRouter key saved by the user on-device
+ *   Tier 3: Returns null so caller falls back gracefully to Bigil's live Local Engine
+ */
+export async function askFinanceMasterWithFailover(params: {
   ledgerContext: string;
   history: AdvisorMessage[];
   userQuestion: string;
-}): Promise<{ reply: string; modelUsed: string }> {
-  const { apiKey, model, ledgerContext, history, userQuestion } = params;
+  personalOpenRouterKey?: string;
+  personalModel?: string;
+}): Promise<{ reply: string; modelUsed: string } | null> {
+  const { ledgerContext, history, userQuestion, personalOpenRouterKey, personalModel } = params;
+  const recentTurns = history.slice(-8).map((m) => ({ role: m.role, content: m.content }));
 
-  const recentTurns = history.slice(-8).map((m) => ({
-    role: m.role,
-    content: m.content,
-  }));
+  // Tier 1: Secure server proxy (OpenRouter + NVIDIA NIM auto-failover)
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    const res = await fetch(getProxyEndpoint(), {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ledgerContext,
+        history: recentTurns,
+        question: userQuestion,
+      }),
+    });
+    clearTimeout(timer);
 
-  const body = {
-    model: model || 'openrouter/free',
-    temperature: 0.4,
-    max_tokens: 800,
-    messages: [
-      {
-        role: 'system',
-        content: `${SYSTEM_PROMPT}\n\n--- LIVE BIGIL LEDGER SNAPSHOT ---\n${ledgerContext}\n--- END SNAPSHOT ---`,
-      },
-      ...recentTurns,
-      { role: 'user', content: userQuestion },
-    ],
-  };
-
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-      'HTTP-Referer': typeof window !== 'undefined' ? window.location.origin : 'https://bigil.app',
-      'X-Title': 'Bigil Finance Master',
-    },
-    body: JSON.stringify(body),
-  });
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(
-      res.status === 401
-        ? 'Invalid OpenRouter API key. Double-check your key in the settings button above.'
-        : res.status === 429
-          ? 'This free model is briefly rate-limited. Try again in a few seconds or switch models.'
-          : `OpenRouter error (${res.status}): ${errText.slice(0, 140)}`
-    );
+    if (res.ok) {
+      const data = (await res.json()) as { reply?: string; modelUsed?: string };
+      if (data.reply?.trim()) {
+        return {
+          reply: data.reply.trim(),
+          modelUsed: data.modelUsed ?? 'Bigil Cloud AI',
+        };
+      }
+    }
+  } catch {
+    // Proxy not reachable (e.g. local dev without vercel dev or offline) — fall through cleanly
   }
 
-  const data = (await res.json()) as {
-    model?: string;
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-
-  const reply = data.choices?.[0]?.message?.content?.trim();
-  if (!reply) {
-    throw new Error('Received an empty response from the model. Try another free model.');
+  // Tier 2: Optional user-entered personal key
+  const key = personalOpenRouterKey?.trim();
+  if (key) {
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': typeof window !== 'undefined' ? window.location.origin : 'https://bigil.vercel.app',
+          'X-Title': 'Bigil Finance Master',
+        },
+        body: JSON.stringify({
+          model: personalModel || 'openrouter/free',
+          temperature: 0.4,
+          max_tokens: 750,
+          messages: [
+            {
+              role: 'system',
+              content: `You are Bigil Finance Master. Ground every reply strictly in this live ledger snapshot and cite exact amounts.\n\n${ledgerContext}`,
+            },
+            ...recentTurns,
+            { role: 'user', content: userQuestion },
+          ],
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { model?: string; choices?: Array<{ message?: { content?: string } }> };
+        const reply = data.choices?.[0]?.message?.content?.trim();
+        if (reply) return { reply, modelUsed: data.model ?? personalModel ?? 'OpenRouter' };
+      }
+    } catch {
+      // Gracefully fall through to Tier 3
+    }
   }
 
-  return { reply, modelUsed: data.model ?? model };
+  // Tier 3: Signal caller to use local analytical engine cleanly without throwing ugly errors
+  return null;
 }

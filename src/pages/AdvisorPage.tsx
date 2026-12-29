@@ -1,9 +1,9 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Check, KeyRound, RotateCcw, Sparkles, X } from 'lucide-react';
+import { ArrowUp, Check, RotateCcw, ShieldCheck, SlidersHorizontal, Sparkles, X } from 'lucide-react';
 import { useBigil } from '../context/BigilContext';
 import { buildLedgerSnapshot, buildOfflineAdvisorReply } from '../lib/aiContext';
 import {
-  askOpenRouterFinanceMaster,
+  askFinanceMasterWithFailover,
   FREE_OPENROUTER_MODELS,
   getSavedOpenRouterKey,
   getSavedOpenRouterModel,
@@ -86,10 +86,10 @@ export function AdvisorPage() {
   const [messages, setMessages] = useState<AdvisorMessage[]>(() => loadChatHistory());
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
-  const [apiKey, setApiKey] = useState(() => getSavedOpenRouterKey());
+  const [personalKey, setPersonalKey] = useState(() => getSavedOpenRouterKey());
   const [model, setModel] = useState(() => getSavedOpenRouterModel());
   const [configOpen, setConfigOpen] = useState(false);
-  const [draftKey, setDraftKey] = useState(apiKey);
+  const [draftKey, setDraftKey] = useState(personalKey);
   const scrollEndRef = useRef<HTMLDivElement>(null);
 
   const snapshot = useMemo(
@@ -130,48 +130,41 @@ export function AdvisorPage() {
     setThinking(true);
 
     try {
-      let reply: string;
-      let modelUsed = 'Bigil Local Engine';
+      const remote = isOnline
+        ? await askFinanceMasterWithFailover({
+            ledgerContext: snapshot.contextText,
+            history: messages,
+            userQuestion: q,
+            personalOpenRouterKey: personalKey,
+            personalModel: model,
+          })
+        : null;
 
-      if (apiKey && isOnline) {
-        const res = await askOpenRouterFinanceMaster({
-          apiKey,
-          model,
-          ledgerContext: snapshot.contextText,
-          history: messages,
-          userQuestion: q,
-        });
-        reply = res.reply;
-        modelUsed = res.modelUsed;
+      if (remote) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: makeId('msg'),
+            role: 'assistant',
+            content: remote.reply,
+            createdAt: new Date().toISOString(),
+            modelUsed: remote.modelUsed,
+          },
+        ]);
       } else {
-        await new Promise((r) => setTimeout(r, 380));
-        reply = buildOfflineAdvisorReply(q, snapshot, settings.currency);
+        // Zero-error seamless fallback to live local analysis engine
+        const localReply = buildOfflineAdvisorReply(q, snapshot, settings.currency);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: makeId('msg'),
+            role: 'assistant',
+            content: localReply,
+            createdAt: new Date().toISOString(),
+            modelUsed: 'Bigil Local Engine',
+          },
+        ]);
       }
-
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: makeId('msg'),
-          role: 'assistant',
-          content: reply,
-          createdAt: new Date().toISOString(),
-          modelUsed,
-        },
-      ]);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Something went wrong.';
-      pushToast({ message: msg, tone: 'warning' });
-      const fallback = buildOfflineAdvisorReply(q, snapshot, settings.currency);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: makeId('msg'),
-          role: 'assistant',
-          content: `*(${msg} — showing your live local snapshot instead.)*\n\n${fallback}`,
-          createdAt: new Date().toISOString(),
-          modelUsed: 'Local Fallback',
-        },
-      ]);
     } finally {
       setThinking(false);
     }
@@ -179,11 +172,13 @@ export function AdvisorPage() {
 
   const saveKey = () => {
     setSavedOpenRouterKey(draftKey);
-    setApiKey(draftKey.trim());
+    setPersonalKey(draftKey.trim());
     setSavedOpenRouterModel(model);
     setConfigOpen(false);
     pushToast({
-      message: draftKey.trim() ? 'OpenRouter API key saved on this device.' : 'Removed OpenRouter key (using local mode).',
+      message: draftKey.trim()
+        ? 'Personal fallback key saved securely on this device.'
+        : 'Using Bigil built-in cloud gateway (OpenRouter + NVIDIA failover).',
       tone: 'positive',
     });
   };
@@ -195,7 +190,13 @@ export function AdvisorPage() {
       {/* Header Hero with 3D Finance Core Orb */}
       <header className="glass-card p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Suspense fallback={<div className="w-20 h-20 flex items-center justify-center"><DnaInlineLoader size="sm" /></div>}>
+          <Suspense
+            fallback={
+              <div className="w-20 h-20 flex items-center justify-center">
+                <DnaInlineLoader size="sm" />
+              </div>
+            }
+          >
             <FinanceOrb3D savingsRatio={savingsRatio} className="w-20 h-20 sm:w-24 sm:h-24 shrink-0" />
           </Suspense>
           <div>
@@ -206,12 +207,13 @@ export function AdvisorPage() {
             <h1 className="font-serif-display text-2xl sm:text-3xl font-semibold tracking-tight mt-0.5">
               Bigil Advisor
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              {apiKey
-                ? isOnline
-                  ? `Connected via OpenRouter (${FREE_OPENROUTER_MODELS.find((m) => m.id === model)?.label ?? model})`
-                  : 'Offline — using live local analysis'
-                : 'Local analysis active · Add your free OpenRouter key for full AI chat'}
+            <p className="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-[var(--positive)] shrink-0" />
+              <span>
+                {isOnline
+                  ? 'Auto-failover active: OpenRouter → NVIDIA NIM → Local engine'
+                  : 'Offline mode · Using live local ledger engine'}
+              </span>
             </p>
           </div>
         </div>
@@ -220,13 +222,14 @@ export function AdvisorPage() {
           <button
             type="button"
             onClick={() => {
-              setDraftKey(apiKey);
+              setDraftKey(personalKey);
               setConfigOpen(true);
             }}
-            className="btn-apple-glass px-3.5 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 min-h-[40px]"
+            className="btn-apple-glass px-3.5 py-2 rounded-full text-xs font-medium inline-flex items-center gap-1.5 min-h-[40px]"
+            aria-label="Advisor settings"
           >
-            <KeyRound className="w-3.5 h-3.5 text-[var(--accent-text)]" />
-            <span>{apiKey ? 'API Settings' : 'Add OpenRouter Key'}</span>
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+            <span>Options</span>
           </button>
           {messages.length > 0 && (
             <button
@@ -277,7 +280,7 @@ export function AdvisorPage() {
                 Ask anything about your money &amp; habits.
               </p>
               <p className="text-xs sm:text-sm text-[var(--text-muted)] max-w-md mx-auto">
-                Every reply reads your live Bigil ledger — exact category totals, recurring bills, safe daily pace, need vs want split, and tasks.
+                No setup required — Bigil routes securely through our server gateway with automatic failover so you always get a crisp answer.
               </p>
               <div className="flex flex-wrap justify-center gap-2 pt-1">
                 {PROMPT_CHIPS.map((chip) => (
@@ -294,10 +297,7 @@ export function AdvisorPage() {
             </div>
           ) : (
             messages.map((m) => (
-              <div
-                key={m.id}
-                className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
-              >
+              <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   className={`max-w-[88%] sm:max-w-[78%] rounded-[22px] px-4 py-3 ${
                     m.role === 'user'
@@ -345,7 +345,7 @@ export function AdvisorPage() {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask Bigil Finance Master…"
-            className="flex-1 min-h-[46px] px-4 rounded-full border border-[var(--surface-border)] bg-[var(--bg-elevated)] text-sm outline-none focus:border-[var(--accent)]"
+            className="bigil-input flex-1 rounded-full text-sm"
           />
           <button
             type="submit"
@@ -358,7 +358,7 @@ export function AdvisorPage() {
         </form>
       </section>
 
-      {/* OpenRouter API Key Modal */}
+      {/* Optional Override Modal */}
       {configOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
@@ -367,41 +367,40 @@ export function AdvisorPage() {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="OpenRouter API settings"
+            aria-label="Advisor gateway settings"
             onClick={(e) => e.stopPropagation()}
             className="bg-[var(--bg-elevated)] border border-[var(--surface-border-strong)] shadow-[var(--shadow-float)] rounded-3xl p-6 max-w-md w-full space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-serif-display text-2xl font-semibold">OpenRouter setup</h2>
+              <h2 className="font-serif-display text-2xl font-semibold">AI gateway options</h2>
               <button
                 type="button"
                 onClick={() => setConfigOpen(false)}
                 className="touch-target rounded-full flex items-center justify-center text-[var(--text-muted)]"
-                aria-label="Close settings"
+                aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-              Get a free key at <strong>openrouter.ai → Keys</strong>. Stored only on this device (never uploaded to git or Supabase).
-              Leave empty anytime to use Bigil&apos;s built-in local analysis.
+              Bigil already uses the built-in server gateway (<strong>OpenRouter → NVIDIA NIM → Local engine</strong>) so most users never need to paste a key. Optionally add your own OpenRouter key below as a personal fallback.
             </p>
             <label className="block">
-              <span className="text-xs font-medium text-[var(--text-muted)] block mb-1">OpenRouter API key</span>
+              <span className="text-xs font-medium text-[var(--text-muted)] block mb-1">Optional personal OpenRouter key</span>
               <input
                 type="password"
                 value={draftKey}
                 onChange={(e) => setDraftKey(e.target.value)}
-                placeholder="sk-or-v1-..."
-                className="w-full min-h-[44px] px-3.5 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-solid)] text-sm font-mono outline-none focus:border-[var(--accent)]"
+                placeholder="sk-or-v1-... (optional)"
+                className="bigil-input font-mono text-sm"
               />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-[var(--text-muted)] block mb-1">Free model</span>
+              <span className="text-xs font-medium text-[var(--text-muted)] block mb-1">Preferred personal model</span>
               <select
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
-                className="w-full min-h-[44px] px-3.5 rounded-2xl border border-[var(--surface-border)] bg-[var(--surface-solid)] text-sm"
+                className="bigil-select text-sm"
               >
                 {FREE_OPENROUTER_MODELS.map((m) => (
                   <option key={m.id} value={m.id}>{m.label}</option>

@@ -24,6 +24,7 @@ import { useBigil } from '../context/BigilContext';
 import { QuickAddSheet } from './QuickAddSheet';
 import { BadgeRevealModal } from './BadgeRevealModal';
 import { BigilLogo } from './BigilLogo';
+import { checkForAppUpdate, type RemoteVersionInfo } from '../lib/otaUpdater';
 
 function SyncPill() {
   const { syncStatus, isOnline, syncNow, pendingOutboxCount } = useBigil();
@@ -64,6 +65,13 @@ export function AppShell() {
   const navigate = useNavigate();
   const { openQuickAdd, closeQuickAdd, quickAddOpen, toasts, dismissToast, isOnline, coinDropSignal } = useBigil();
   const [showCoinDrop, setShowCoinDrop] = useState(false);
+  const [otaUpdate, setOtaUpdate] = useState<RemoteVersionInfo | null>(null);
+
+  useEffect(() => {
+    void checkForAppUpdate().then((info) => {
+      if (info) setOtaUpdate(info);
+    });
+  }, []);
 
   const {
     needRefresh: [needRefresh, setNeedRefresh],
@@ -205,9 +213,9 @@ export function AppShell() {
           )}
         </AnimatePresence>
 
-        {/* PWA Update Available Banner */}
+        {/* PWA / OTA Update Available Banner */}
         <AnimatePresence>
-          {needRefresh && (
+          {(needRefresh || otaUpdate) && (
             <motion.div
               initial={{ y: -20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -215,21 +223,31 @@ export function AppShell() {
               className="mx-4 mt-3 lg:mx-8 glass-strong rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
               role="status"
             >
-              <span className="text-sm font-medium">A new version of Bigil is ready.</span>
+              <span className="text-sm font-medium">
+                {otaUpdate
+                  ? `Bigil v${otaUpdate.version} is available.`
+                  : 'A new version of Bigil is ready.'}
+              </span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setNeedRefresh(false)}
+                  onClick={() => {
+                    setNeedRefresh(false);
+                    setOtaUpdate(null);
+                  }}
                   className="px-3 py-1.5 text-xs font-medium text-[var(--text-muted)]"
                 >
                   Later
                 </button>
                 <button
                   type="button"
-                  onClick={() => void updateServiceWorker(true)}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-medium bg-[var(--accent)] text-white"
+                  onClick={() => {
+                    if (needRefresh) void updateServiceWorker(true);
+                    else window.location.reload();
+                  }}
+                  className="btn-apple-primary px-3.5 py-1.5 rounded-full text-xs font-medium"
                 >
-                  Reload
+                  Update
                 </button>
               </div>
             </motion.div>

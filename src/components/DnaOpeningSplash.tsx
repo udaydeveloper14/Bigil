@@ -215,9 +215,7 @@ export function DnaOpeningSplash({
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 flex flex-col items-center gap-3 px-6 text-center"
           >
-            <div className="p-3 rounded-[28px] bg-[var(--surface-strong)]/80 backdrop-blur-xl border border-[var(--surface-border)] shadow-[0_18px_46px_-16px_rgba(31,30,29,0.22)]">
-              <BigilLogo size={68} />
-            </div>
+            <BigilLogo size={82} className="drop-shadow-[0_14px_28px_rgba(31,30,29,0.16)]" />
             <h1 className="font-serif-display text-4xl sm:text-5xl font-semibold tracking-tight text-[var(--text)] leading-none mt-1">
               Bigil
             </h1>

@@ -27,6 +27,7 @@ import { computeBudgetStatus, formatPaise, paiseToInputString, parseAmountToPais
 import { CategoryIcon } from '../components/CategoryIcon';
 import { EmptyDoodle } from '../components/Doodles';
 import { DnaInlineLoader } from '../components/DnaInlineLoader';
+import { SmsReviewPanel } from '../components/SmsReviewPanel';
 import type { CategorySlice, DailyPoint, TrendPoint } from '../components/MoneyCharts';
 
 const MoneyCharts = lazy(() => import('../components/MoneyCharts'));
@@ -394,9 +395,11 @@ export function MoneyPage() {
         ))}
       </div>
 
-      {/* Overview Tab: Charts + Spending Tips */}
+      {/* Overview Tab: Charts + Spending Tips + Smart SMS Tracker */}
       {tab === 'overview' && (
         <div className="space-y-5">
+          <SmsReviewPanel />
+
           <Suspense fallback={<div className="glass-card p-12 flex justify-center"><DnaInlineLoader size="md" label="Loading charts…" /></div>}>
             <MoneyCharts
               daily={dailyData}
